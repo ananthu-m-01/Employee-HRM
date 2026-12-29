@@ -1,0 +1,16 @@
+# Local copies made before git was set up
+frontend-backup-*/
+
+# Dependencies and builds
+node_modules/
+dist/
+
+# Secrets: commit .env.example instead
+.env
+.env.*
+!.env.example
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db
