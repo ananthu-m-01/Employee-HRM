@@ -5,7 +5,7 @@ import { PAYDAY } from '../data/payroll'
 import { dateRange, dayAndMonth, longDate, money, plural } from '../lib/format'
 import { annualBalance } from '../lib/leaveRules'
 import { updateEmployee, useHrm } from '../lib/store'
-import { notify } from '../lib/toast'
+import { notify, notifyFailure } from '../lib/toast'
 import Avatar from './Avatar'
 import EmployeeForm from './EmployeeForm'
 import Icon from './Icon'
@@ -112,9 +112,13 @@ export default function EmployeePanel({ selected }) {
   const View = views[tab]
   const Form = forms[form]
 
-  function cancelOffboarding() {
-    const undo = updateEmployee(employee.id, { status: 'Active', lastDay: undefined })
-    notify(`Offboarding cancelled for ${employee.name}`, undo)
+  async function cancelOffboarding() {
+    try {
+      const undo = await updateEmployee(employee.id, { status: 'Active', lastDay: undefined })
+      notify(`Offboarding cancelled for ${employee.name}`, undo)
+    } catch (error) {
+      notifyFailure(error.message)
+    }
   }
 
   return (

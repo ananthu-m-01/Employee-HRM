@@ -4,7 +4,7 @@ React 19 and Vite, with hand-written CSS and SVG charts.
 
 ## Run it
 
-Needs Node.js ^20.19.0 || >=22.12.0.
+Needs Node.js ^20.19.0 || >=22.12.0, and the [backend](../backend/README.md) running.
 
 ```sh
 npm install
@@ -29,7 +29,7 @@ Then open http://localhost:5173.
 - **Calendar:** leave, public holidays, birthdays, joiners and leavers
 - **Payroll:** monthly cost and cost by team
 - **Reports:** six reports with CSV export
-- **Settings:** light and dark mode, and resetting the sample data
+- **Settings:** light and dark mode
 
 ## Where things are
 
@@ -42,4 +42,6 @@ Then open http://localhost:5173.
 
 ## Data
 
-All people and figures are made up. Employees, leave and holidays are saved in the browser's `localStorage` by `src/lib/store.js`. When the backend exists, its actions are the place to call the API.
+Employees, leave and holidays come from the backend. `src/lib/store.js` loads and saves them, and Vite passes `/api` on to port 8081.
+
+Attendance, satisfaction and the company-wide totals are still made-up figures in `src/data`.

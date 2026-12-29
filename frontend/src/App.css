@@ -422,6 +422,8 @@ option { background: var(--float); color: var(--ink); }
 .check { display: flex; align-items: flex-start; gap: 0.75rem; font-weight: 550; cursor: pointer; }
 .check input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0.0625rem 0 0; accent-color: #5f43ec; }
 .check .muted { display: block; font-weight: 400; }
+.form-failure { margin-top: 1rem; }
+.load-failed { display: grid; justify-items: start; gap: 0.75rem; }
 .modal-remove { margin-right: auto; color: var(--bad); }
 .summary { min-height: 4.5rem; margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 16px; background: var(--well); font-size: 0.875rem; }
 .summary-warning, .row-warning { color: var(--warn); font-size: 0.8125rem; font-weight: 550; }

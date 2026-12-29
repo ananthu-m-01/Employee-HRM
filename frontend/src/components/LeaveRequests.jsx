@@ -1,20 +1,28 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { dateRange, plural } from '../lib/format'
 import { teammatesAway } from '../lib/leaveRules'
 import { decideRequest, useHrm } from '../lib/store'
-import { notify } from '../lib/toast'
+import { notify, notifyFailure } from '../lib/toast'
 import Avatar from './Avatar'
 
 // The requests still waiting for a decision.
 export default function LeaveRequests() {
   const { requests } = useHrm()
   const list = useRef(null)
+  const [deciding, setDeciding] = useState(false)
   const pending = requests.filter((request) => request.status === 'pending').sort((a, b) => a.from.localeCompare(b.from))
 
-  function decide({ id, person }, status) {
-    const undo = decideRequest(id, status)
-    notify(`${person.name}’s leave ${status}`, undo)
-    list.current.focus() // the button that had focus is about to go
+  async function decide({ id, person }, status) {
+    if (deciding) return
+    setDeciding(true)
+    try {
+      const undo = await decideRequest(id, status)
+      notify(`${person.name}’s leave ${status}`, undo)
+      list.current?.focus() // the button that had focus has gone
+    } catch (error) {
+      notifyFailure(error.message)
+    }
+    setDeciding(false)
   }
 
   return (

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { countries } from '../data/holidays'
 import { focusFirstError } from '../lib/focusFirstError'
 import { addHoliday, removeHoliday, updateHoliday, useHrm } from '../lib/store'
-import { notify } from '../lib/toast'
+import { useSave } from '../lib/useSave'
 import Field, { Options } from './Field'
+import FormActions from './FormActions'
 import Modal from './Modal'
 
 function check(values, others) {
@@ -22,34 +23,26 @@ export default function HolidayForm({ holiday, date, onClosed }) {
   const { holidays } = useHrm()
   const [values, setValues] = useState(holiday ?? { name: '', date, yearly: false, country: '' })
   const [submitted, setSubmitted] = useState(false)
-  // Once saved, the entry would clash with itself while the form fades out.
-  const [done, setDone] = useState(false)
+  const { save, failure, editing } = useSave()
   const errors = check(values, holidays.filter((other) => other.id !== holiday?.id))
-  const errorFor = (field) => (submitted && !done ? errors[field] : undefined)
+  const errorFor = (field) => (submitted && editing ? errors[field] : undefined)
   const change = (field, value) => setValues((current) => ({ ...current, [field]: value }))
   const bind = (field) => ({ value: values[field], onChange: (event) => change(field, event.target.value) })
 
-  function finish(event, close, message, undo) {
-    setDone(true)
-    close(event)
-    notify(message, undo)
-  }
-
   function submit(event, close) {
     event.preventDefault()
-    if (done) return
+    if (!editing) return
     setSubmitted(true)
     if (Object.keys(errors).length > 0) {
       focusFirstError(event.currentTarget)
       return
     }
     const saved = { ...values, name: values.name.trim() }
-    const undo = holiday ? updateHoliday(holiday.id, saved) : addHoliday(saved)
-    finish(event, close, holiday ? `${saved.name} saved` : `${saved.name} added`, undo)
-  }
-
-  function remove(event, close) {
-    if (!done) finish(event, close, `${holiday.name} removed`, removeHoliday(holiday.id))
+    save(
+      () => (holiday ? updateHoliday(holiday.id, saved) : addHoliday(saved)),
+      holiday ? `${saved.name} saved` : `${saved.name} added`,
+      close,
+    )
   }
 
   return (
@@ -67,11 +60,9 @@ export default function HolidayForm({ holiday, date, onClosed }) {
               <span>Same date every year<span className="muted">Leave this off for holidays that move, such as Easter, Eid or Diwali.</span></span>
             </label>
           </div>
-          <footer className="modal-actions">
-            {holiday && <button type="button" className="button modal-remove" onClick={(event) => remove(event, close)}>Remove</button>}
-            <button type="button" className="button" onClick={close}>Cancel</button>
-            <button type="submit" className="button button-primary">{holiday ? 'Save changes' : 'Add holiday'}</button>
-          </footer>
+          <FormActions save={holiday ? 'Save changes' : 'Add holiday'} failure={Object.keys(errors).length === 0 && failure} editing={editing} onCancel={close}>
+            {holiday && <button type="button" className="button modal-remove" onClick={() => save(() => removeHoliday(holiday.id), `${holiday.name} removed`, close)}>Remove</button>}
+          </FormActions>
         </form>
       )}
     </Modal>

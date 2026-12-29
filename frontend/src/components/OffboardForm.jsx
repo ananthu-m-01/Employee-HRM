@@ -3,13 +3,15 @@ import { TODAY } from '../data/hrmData'
 import { addDays, longDate } from '../lib/format'
 import { focusFirstError } from '../lib/focusFirstError'
 import { updateEmployee } from '../lib/store'
-import { notify } from '../lib/toast'
+import { useSave } from '../lib/useSave'
 import Field from './Field'
+import FormActions from './FormActions'
 import Modal from './Modal'
 
 export default function OffboardForm({ employee, onClosed }) {
   const earliest = employee.start > TODAY ? employee.start : TODAY
   const [lastDay, setLastDay] = useState(addDays(earliest, 14))
+  const { save, failure, editing } = useSave()
   const error = !lastDay ? 'Choose their last working day.' : lastDay < earliest ? `Choose ${longDate(earliest)} or later.` : undefined
 
   function submit(event, close) {
@@ -18,9 +20,7 @@ export default function OffboardForm({ employee, onClosed }) {
       focusFirstError(event.currentTarget)
       return
     }
-    const undo = updateEmployee(employee.id, { status: 'Offboarding', lastDay })
-    close(event)
-    notify(`Offboarding started for ${employee.name}`, undo)
+    save(() => updateEmployee(employee.id, { status: 'Offboarding', lastDay }), `Offboarding started for ${employee.name}`, close)
   }
 
   return (
@@ -30,10 +30,7 @@ export default function OffboardForm({ employee, onClosed }) {
           <Field label="Last working day" error={error} hint="They stay in the employee list, marked as offboarding.">
             {(props) => <input type="date" min={earliest} {...props} value={lastDay} onChange={(event) => setLastDay(event.target.value)} />}
           </Field>
-          <footer className="modal-actions">
-            <button type="button" className="button" onClick={close}>Cancel</button>
-            <button type="submit" className="button button-primary">Start offboarding</button>
-          </footer>
+          <FormActions save="Start offboarding" failure={failure} editing={editing} onCancel={close} />
         </form>
       )}
     </Modal>

@@ -11,6 +11,7 @@ function set(toast) {
 }
 
 export const notify = (message, undo) => set({ id: nextId++, message, undo })
+export const notifyFailure = (message) => set({ id: nextId++, message, failed: true })
 export const dismissToast = () => set(null)
 
 function subscribe(listener) {

@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { contractTypes, departments, emailFor, leads, TODAY, workingFormats } from '../data/hrmData'
 import { focusFirstError } from '../lib/focusFirstError'
 import { addEmployee, updateEmployee, useHrm } from '../lib/store'
-import { notify } from '../lib/toast'
+import { useSave } from '../lib/useSave'
 import Field, { Options } from './Field'
+import FormActions from './FormActions'
 import Modal from './Modal'
 
 const blank = {
@@ -34,8 +35,7 @@ export default function EmployeeForm({ employee, onClosed }) {
   const [emailEdited, setEmailEdited] = useState(Boolean(employee))
   const [touched, setTouched] = useState({})
   const [submitted, setSubmitted] = useState(false)
-  // Once saved, the entry would clash with itself while the form fades out.
-  const [done, setDone] = useState(false)
+  const { save, failure, editing } = useSave()
   const errors = check(values, employees.filter((other) => other.id !== employee?.id))
 
   function change(field, value) {
@@ -53,11 +53,11 @@ export default function EmployeeForm({ employee, onClosed }) {
     onChange: (event) => change(field, event.target.value),
     onBlur: () => setTouched((current) => ({ ...current, [field]: true })),
   })
-  const errorFor = (field) => (!done && (submitted || touched[field]) ? errors[field] : undefined)
+  const errorFor = (field) => (editing && (submitted || touched[field]) ? errors[field] : undefined)
 
   function submit(event, close) {
     event.preventDefault()
-    if (done) return
+    if (!editing) return
     setSubmitted(true)
     if (Object.keys(errors).length > 0) {
       focusFirstError(event.currentTarget)
@@ -65,10 +65,11 @@ export default function EmployeeForm({ employee, onClosed }) {
     }
     const saved = { ...values, salary: Number(values.salary) }
     for (const field of ['name', 'title', 'email', 'location']) saved[field] = saved[field].trim()
-    const undo = employee ? updateEmployee(employee.id, saved) : addEmployee(saved)
-    setDone(true)
-    close(event)
-    notify(employee ? `${saved.name}’s details saved` : `${saved.name} added`, undo)
+    save(
+      () => (employee ? updateEmployee(employee.id, saved) : addEmployee(saved)),
+      employee ? `${saved.name}’s details saved` : `${saved.name} added`,
+      close,
+    )
   }
 
   return (
@@ -95,10 +96,7 @@ export default function EmployeeForm({ employee, onClosed }) {
               <Field label="Status">{(props) => <select {...props} {...bind('status')}><Options items={['Onboarding', 'Active']} /></select>}</Field>
             )}
           </div>
-          <footer className="modal-actions">
-            <button type="button" className="button" onClick={close}>Cancel</button>
-            <button type="submit" className="button button-primary">{employee ? 'Save changes' : 'Add employee'}</button>
-          </footer>
+          <FormActions save={employee ? 'Save changes' : 'Add employee'} failure={Object.keys(errors).length === 0 && failure} editing={editing} onCancel={close} />
         </form>
       )}
     </Modal>

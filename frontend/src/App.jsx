@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react'
 import './App.css'
 import Header from './components/Header'
+import LoadFailed from './components/LoadFailed'
 import Sidebar from './components/Sidebar'
 import Skeleton from './components/Skeleton'
 import Toaster from './components/Toaster'
 import { TODAY } from './data/hrmData'
 import { plural } from './lib/format'
 import { useRoute } from './lib/router'
-import { useHrm } from './lib/store'
+import { useHrm, useLoading } from './lib/store'
 import Overview from './pages/Overview'
 
 const load = {
@@ -36,6 +37,7 @@ const pageIds = pages.map((page) => page.id)
 export default function App() {
   const route = useRoute(pageIds)
   const { employees, requests } = useHrm()
+  const { status, message } = useLoading()
   const { Page, label } = pages.find((page) => page.id === route)
   const pending = requests.filter((request) => request.status === 'pending').length
   const newcomer = employees
@@ -63,9 +65,11 @@ export default function App() {
         onPreload={(id) => load[id]?.()}
       />
       <main tabIndex={-1}>
-        <Suspense fallback={<Skeleton />}>
-          <Page />
-        </Suspense>
+        {status === 'failed' ? <LoadFailed message={message} /> : status === 'loading' ? <Skeleton /> : (
+          <Suspense fallback={<Skeleton />}>
+            <Page />
+          </Suspense>
+        )}
       </main>
       <Toaster />
     </div>

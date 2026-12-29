@@ -1,111 +1,102 @@
 import { useMemo, useSyncExternalStore } from 'react'
+import { api } from './api'
 import { workingDays } from './format'
-import { seedHolidays } from '../data/holidays'
-import { seedEmployees } from '../data/hrmData'
-import { seedRequests } from '../data/leave'
 
-// Employees, leave requests and holidays, saved in this browser. When a backend exists,
-// swap the bodies of the actions below for API calls; the pages won't change.
-const KEY = 'hrm-data'
-const VERSION = 2
-const seed = { employees: seedEmployees, requests: seedRequests, holidays: seedHolidays }
+// Employees, leave requests and holidays, kept in step with the backend.
+const paths = { employees: 'employees', requests: 'leave-requests', holidays: 'holidays' }
 const listeners = new Set()
-let saveWorks = true
-
-// Version 1 had no holidays or birthdays: keep everything saved and fill those in.
-function upgrade(data) {
-  if (data.version !== 1) return data
-  const birthdays = new Map(seedEmployees.map((employee) => [employee.id, employee.birthday]))
-  return {
-    ...data,
-    version: VERSION,
-    holidays: seedHolidays,
-    employees: data.employees.map((employee) => ({ ...employee, birthday: birthdays.get(employee.id) ?? '' })),
-  }
-}
-
-function parse(text) {
-  try {
-    const { version, employees, requests, holidays } = upgrade(JSON.parse(text))
-    const valid = version === VERSION && [employees, requests, holidays].every(Array.isArray)
-    return valid ? { employees, requests, holidays } : seed
-  } catch {
-    return seed
-  }
-}
-
-function read() {
-  try {
-    return parse(localStorage.getItem(KEY))
-  } catch {
-    return seed
-  }
-}
-
-let state = read()
+let state = { status: 'loading', employees: [], requests: [], holidays: [] }
+let changes = 0
 
 function commit(next) {
-  state = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...state }))
-    saveWorks = true
-  } catch {
-    saveWorks = false
-  }
+  state = { ...state, ...next }
   listeners.forEach((listener) => listener())
 }
 
-// Keeps other open tabs in step.
-addEventListener('storage', (event) => {
-  if (event.key !== KEY && event.key !== null) return
-  state = read()
-  listeners.forEach((listener) => listener())
+// The backend leaves out empty dates; form controls need an empty string.
+const tidy = (list, item) => (list === 'employees' ? { ...item, birthday: item.birthday ?? '' } : item)
+
+async function refresh() {
+  const before = changes
+  const lists = await Promise.all(Object.entries(paths).map(async ([list, path]) => [list, (await api(path)).map((item) => tidy(list, item))]))
+  // Something was saved while this was loading, so it may already be out of date.
+  if (before !== changes) return
+  commit({ ...Object.fromEntries(lists), status: 'ready' })
+}
+
+export function load() {
+  commit({ status: 'loading' })
+  return refresh().catch((error) => commit({ status: 'failed', message: error.message }))
+}
+load()
+
+// Picks up what other people changed when you come back to the tab.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.status === 'ready') refresh().catch(() => {})
 })
 
-export const canSave = () => saveWorks
-
-// Each action returns a function that undoes only that action.
-function add(list, item) {
-  const id = Math.max(0, ...state[list].map((entry) => entry.id)) + 1
-  commit({ ...state, [list]: [...state[list], { ...item, id }] })
-  return () => commit({ ...state, [list]: state[list].filter((entry) => entry.id !== id) })
-}
-
-function update(list, id, changes) {
-  const before = state[list].find((entry) => entry.id === id)
-  const replace = (item) => commit({ ...state, [list]: state[list].map((entry) => (entry.id === id ? item : entry)) })
-  replace({ ...before, ...changes })
-  return () => replace(before)
-}
-
-export function addEmployee(employee) {
-  const undo = add('employees', employee)
-  const { id } = state.employees.at(-1)
-  return () => {
-    undo()
-    // Anything requested for them in the meantime goes too.
-    commit({ ...state, requests: state.requests.filter((request) => request.employeeId !== id) })
+// Every change waits for the backend, and returns a function that undoes only that
+// change. When the backend says no, someone else may have changed something: catch up.
+async function send(path, method, body) {
+  try {
+    const saved = await api(path, method, body)
+    changes += 1
+    return saved
+  } catch (error) {
+    refresh().catch(() => {})
+    throw error
   }
 }
-export const updateEmployee = (id, changes) => update('employees', id, changes)
-export const addRequest = (request) => add('requests', { ...request, status: 'pending' })
-export const decideRequest = (id, status) => update('requests', id, { status })
-export const addHoliday = (holiday) => add('holidays', holiday)
-export const updateHoliday = (id, changes) => update('holidays', id, changes)
-export function removeHoliday(id) {
-  const removed = state.holidays.find((holiday) => holiday.id === id)
-  commit({ ...state, holidays: state.holidays.filter((holiday) => holiday.id !== id) })
-  return () => commit({ ...state, holidays: [...state.holidays, removed] })
+
+async function remove(list, id) {
+  await send(`${paths[list]}/${id}`, 'DELETE')
+  commit({ [list]: state[list].filter((entry) => entry.id !== id) })
 }
-export function resetData() {
-  const before = state
-  commit(seed)
-  return () => commit(before)
+
+async function add(list, item) {
+  const saved = tidy(list, await send(paths[list], 'POST', item))
+  commit({ [list]: [...state[list], saved] })
+  return () => remove(list, saved.id)
+}
+
+async function put(list, id, path, body) {
+  const saved = tidy(list, await send(path, 'PUT', body))
+  commit({ [list]: state[list].map((entry) => (entry.id === id ? saved : entry)) })
+}
+
+async function update(list, id, changed) {
+  const before = state[list].find((entry) => entry.id === id)
+  const path = `${paths[list]}/${id}`
+  await put(list, id, path, { ...before, ...changed })
+  return () => put(list, id, path, before)
+}
+
+export const addEmployee = (employee) => add('employees', employee)
+export const updateEmployee = (id, changed) => update('employees', id, changed)
+export const addRequest = (request) => add('requests', request)
+export async function decideRequest(id, status) {
+  const before = state.requests.find((request) => request.id === id).status
+  const decide = (next) => put('requests', id, `${paths.requests}/${id}/status`, { status: next })
+  await decide(status)
+  return () => decide(before)
+}
+export const addHoliday = (holiday) => add('holidays', holiday)
+export const updateHoliday = (id, changed) => update('holidays', id, changed)
+export async function removeHoliday(id) {
+  const removed = state.holidays.find((holiday) => holiday.id === id)
+  await remove('holidays', id)
+  return () => add('holidays', removed)
 }
 
 function subscribe(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+// Whether the first load is 'loading', 'ready' or 'failed', and why it failed.
+export function useLoading() {
+  const { status, message } = useSyncExternalStore(subscribe, () => state)
+  return { status, message }
 }
 
 export function useHrm() {

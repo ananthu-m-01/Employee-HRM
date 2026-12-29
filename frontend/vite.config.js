@@ -4,4 +4,6 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // The backend, so the app and its API share one address.
+  server: { proxy: { '/api': 'http://127.0.0.1:8081' } },
 })

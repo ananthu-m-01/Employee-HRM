@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { canSave } from '../lib/store'
-import { dismissToast, notify, useToast } from '../lib/toast'
+import { dismissToast, notify, notifyFailure, useToast } from '../lib/toast'
 import Icon from './Icon'
 
 const VISIBLE_FOR = 7000
@@ -10,7 +9,7 @@ const VISIBLE_FOR = 7000
 // inside the top one while there is one.
 const topLayer = () => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body
 
-function Toast({ message, undo }) {
+function Toast({ message, undo, failed }) {
   const element = useRef(null)
   const [paused, setPaused] = useState(false)
 
@@ -24,6 +23,16 @@ function Toast({ message, undo }) {
     return () => clearTimeout(timer)
   }, [paused])
 
+  async function undoIt() {
+    dismissToast() // so it can't be pressed twice
+    try {
+      await undo()
+      notify('Undone')
+    } catch (error) {
+      notifyFailure(error.message)
+    }
+  }
+
   return (
     <div
       ref={element}
@@ -35,9 +44,9 @@ function Toast({ message, undo }) {
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <Icon name="check" />
-      <p>{message}{!canSave() && ' This browser is blocking storage, so it will be lost when you refresh.'}</p>
-      {undo && <button type="button" className="toast-undo" onClick={() => { undo(); notify('Undone') }}>Undo</button>}
+      {!failed && <Icon name="check" />}
+      <p>{message}</p>
+      {undo && <button type="button" className="toast-undo" onClick={undoIt}>Undo</button>}
       <button type="button" className="toast-close" aria-label="Dismiss" onClick={dismissToast}><Icon name="close" size={16} /></button>
     </div>
   )
