@@ -1,7 +1,6 @@
 // Sample data. Replace these exports with API responses when the backend exists.
 
 export const TODAY = '2026-12-24'
-export const currentUser = { name: 'Joseph John', email: 'joseph@example.com' }
 
 export const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 

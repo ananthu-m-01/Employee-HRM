@@ -14,7 +14,8 @@ function Toast({ message, undo, failed }) {
   const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    element.current.showPopover()
+    // The form it was placed in can be removed before this runs.
+    if (element.current.isConnected) element.current.showPopover()
   }, [])
 
   useEffect(() => {

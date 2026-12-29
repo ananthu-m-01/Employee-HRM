@@ -1,4 +1,6 @@
+import { signOut } from '../lib/session'
 import { toggleTheme, useTheme } from '../lib/theme'
+import { notifyFailure } from '../lib/toast'
 import Icon from './Icon'
 import Notifications from './Notifications'
 
@@ -19,6 +21,7 @@ export default function Header({ notifications }) {
         </button>
         <Notifications items={notifications} />
         <a className="icon-button mobile-only" href="#/settings" aria-label="Settings"><Icon name="settings" /></a>
+        <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => signOut().catch((error) => notifyFailure(error.message))}><Icon name="exit" /></button>
       </div>
     </header>
   )

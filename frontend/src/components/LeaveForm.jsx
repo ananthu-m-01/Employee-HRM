@@ -8,7 +8,8 @@ import Field, { Options } from './Field'
 import FormActions from './FormActions'
 import Modal from './Modal'
 
-export default function LeaveForm({ employeeId = '', from = '', onClosed }) {
+// `own` is for employees, who can only ask for themselves.
+export default function LeaveForm({ employeeId = '', from = '', own = false, onClosed }) {
   const { employees, requests, holidays } = useHrm()
   const [values, setValues] = useState({ employeeId: String(employeeId), kind: 'Annual leave', from, to: '', reason: '' })
   const [submitted, setSubmitted] = useState(false)
@@ -29,7 +30,7 @@ export default function LeaveForm({ employeeId = '', from = '', onClosed }) {
       return
     }
     const request = { employeeId: employee.id, kind: values.kind, from: values.from, to: values.to, reason: values.reason.trim() }
-    save(() => addRequest(request), `Leave requested for ${employee.name}`, close)
+    save(() => addRequest(request), own ? 'Leave requested' : `Leave requested for ${employee.name}`, close)
   }
 
   return (
@@ -37,15 +38,17 @@ export default function LeaveForm({ employeeId = '', from = '', onClosed }) {
       {(close) => (
         <form noValidate onSubmit={(event) => submit(event, close)}>
           <div className="fields">
-            <Field label="Employee" error={errorFor('employeeId')}>
-              {(props) => (
-                <select {...props} {...bind('employeeId')}>
-                  <option value="" disabled>Choose</option>
-                  {[...employees].sort((a, b) => a.name.localeCompare(b.name)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                </select>
-              )}
-            </Field>
-            <Field label="Type" error={errorFor('kind')}>{(props) => <select {...props} {...bind('kind')}><Options items={leaveKinds} /></select>}</Field>
+            {!own && (
+              <Field label="Employee" error={errorFor('employeeId')}>
+                {(props) => (
+                  <select {...props} {...bind('employeeId')}>
+                    <option value="" disabled>Choose</option>
+                    {[...employees].sort((a, b) => a.name.localeCompare(b.name)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                  </select>
+                )}
+              </Field>
+            )}
+            <Field label="Type" error={errorFor('kind')} wide={own}>{(props) => <select {...props} {...bind('kind')}><Options items={leaveKinds} /></select>}</Field>
             <Field label="First day" error={errorFor('from')}>{(props) => <input type="date" {...props} {...bind('from')} />}</Field>
             <Field label="Last day" error={errorFor('to')}>{(props) => <input type="date" min={values.from || undefined} {...props} {...bind('to')} />}</Field>
             <Field label="Reason (optional)" wide>{(props) => <textarea rows="2" maxLength="200" {...props} {...bind('reason')} />}</Field>

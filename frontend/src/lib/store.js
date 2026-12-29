@@ -5,7 +5,8 @@ import { workingDays } from './format'
 // Employees, leave requests and holidays, kept in step with the backend.
 const paths = { employees: 'employees', requests: 'leave-requests', holidays: 'holidays' }
 const listeners = new Set()
-let state = { status: 'loading', employees: [], requests: [], holidays: [] }
+const empty = { status: 'loading', employees: [], requests: [], holidays: [] }
+let state = empty
 let changes = 0
 
 function commit(next) {
@@ -16,7 +17,9 @@ function commit(next) {
 // The backend leaves out empty dates; form controls need an empty string.
 const tidy = (list, item) => (list === 'employees' ? { ...item, birthday: item.birthday ?? '' } : item)
 
-async function refresh() {
+// Employees only get their own records from the backend; HR gets everyone's.
+export async function refresh() {
+  if (state.status !== 'ready' && state.status !== 'loading') return
   const before = changes
   const lists = await Promise.all(Object.entries(paths).map(async ([list, path]) => [list, (await api(path)).map((item) => tidy(list, item))]))
   // Something was saved while this was loading, so it may already be out of date.
@@ -28,12 +31,11 @@ export function load() {
   commit({ status: 'loading' })
   return refresh().catch((error) => commit({ status: 'failed', message: error.message }))
 }
-load()
 
-// Picks up what other people changed when you come back to the tab.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state.status === 'ready') refresh().catch(() => {})
-})
+export function clear() {
+  changes += 1 // anything still loading belongs to whoever was signed in
+  commit(empty)
+}
 
 // Every change waits for the backend, and returns a function that undoes only that
 // change. When the backend says no, someone else may have changed something: catch up.
@@ -74,6 +76,7 @@ async function update(list, id, changed) {
 export const addEmployee = (employee) => add('employees', employee)
 export const updateEmployee = (id, changed) => update('employees', id, changed)
 export const addRequest = (request) => add('requests', request)
+export const cancelRequest = (id) => remove('requests', id)
 export async function decideRequest(id, status) {
   const before = state.requests.find((request) => request.id === id).status
   const decide = (next) => put('requests', id, `${paths.requests}/${id}/status`, { status: next })

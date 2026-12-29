@@ -29,7 +29,9 @@ Then open http://localhost:5173.
 - **Calendar:** leave, public holidays, birthdays, joiners and leavers
 - **Payroll:** monthly cost and cost by team
 - **Reports:** six reports with CSV export
-- **Settings:** light and dark mode
+- **Settings:** light and dark mode, and changing your password
+
+Employees see only My profile, Leave and Settings.
 
 ## Where things are
 
@@ -38,7 +40,7 @@ Then open http://localhost:5173.
 | `src/pages` | One file per page |
 | `src/components` | Shared pieces such as forms, charts and panels |
 | `src/data` | Sample data and the figures worked out from it |
-| `src/lib` | Saving, routing, dates, leave rules and theme |
+| `src/lib` | Saving, sign-in, routing, dates, leave rules and theme |
 
 ## Data
 

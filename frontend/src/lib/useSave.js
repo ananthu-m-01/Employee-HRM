@@ -7,7 +7,7 @@ export function useSave() {
   const [stage, setStage] = useState('editing') // editing, saving or saved
   const [failure, setFailure] = useState('')
 
-  async function save(action, message, close) {
+  async function save(action, message, close = () => {}) {
     if (stage !== 'editing') return
     setStage('saving')
     setFailure('')
@@ -15,7 +15,7 @@ export function useSave() {
       const undo = await action()
       setStage('saved')
       close()
-      notify(message, undo)
+      if (message) notify(message, undo)
     } catch (error) {
       setFailure(error.message)
       setStage('editing')

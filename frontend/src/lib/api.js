@@ -1,12 +1,22 @@
 const UNREACHABLE = 'Can’t reach the server. Check that the backend is running, then try again.'
 
+let signedOut = () => {}
+// Runs whenever the backend says nobody is signed in any more.
+export const onSignedOut = (handler) => { signedOut = handler }
+
+// The backend refuses changes without this, so other sites can't make them for you.
+const csrfToken = () => document.cookie.match(/(?:^|; )HRM_CSRF=([^;]*)/)?.[1] ?? ''
+
 // Calls the backend. Throws an Error with a message that can be shown as it is.
 export async function api(path, method = 'GET', body) {
   let response
   try {
     response = await fetch(`/api/${path}`, {
       method,
-      headers: body && { 'Content-Type': 'application/json' },
+      headers: {
+        ...(method !== 'GET' && { 'X-XSRF-TOKEN': csrfToken() }),
+        ...(body && { 'Content-Type': 'application/json' }),
+      },
       body: body && JSON.stringify(body),
     })
   } catch {
@@ -15,6 +25,7 @@ export async function api(path, method = 'GET', body) {
   if (response.status === 204) return null
   const data = await response.json().catch(() => null)
   if (response.ok && data) return data
+  if (response.status === 401) signedOut()
   // The development server answers for the backend, without a message, when it isn't running.
   throw new Error(data?.message ?? UNREACHABLE)
 }

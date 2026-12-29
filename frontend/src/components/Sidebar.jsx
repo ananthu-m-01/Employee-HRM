@@ -1,19 +1,18 @@
 import { useRef } from 'react'
-import { currentUser } from '../data/hrmData'
 import Avatar from './Avatar'
 import Icon from './Icon'
 
-export default function Sidebar({ pages, route, counts, onPreload }) {
+export default function Sidebar({ account, pages, route, counts, onPreload }) {
   const popover = useRef(null)
   const extra = pages.filter((page) => page.more)
   const inMore = extra.some((page) => page.id === route)
   return (
     <div className="sidebar">
       <div className="profile">
-        <span className="profile-photo"><Avatar name={currentUser.name} large /></span>
+        <span className="profile-photo"><Avatar name={account.name} large /></span>
         <div>
-          <p className="profile-name">Hello, {currentUser.name.split(' ')[0]}</p>
-          <p className="muted">{currentUser.email}</p>
+          <p className="profile-name">Hello, {account.name.split(' ')[0]}</p>
+          <p className="muted">{account.email}</p>
         </div>
       </div>
       <nav className="nav" aria-label="Main">
@@ -33,11 +32,11 @@ export default function Sidebar({ pages, route, counts, onPreload }) {
             {counts[id] > 0 && <span className="count" aria-label={`${counts[id]} to review`}>{counts[id]}</span>}
           </a>
         ))}
-        <button type="button" className="nav-item nav-more" popoverTarget="more-pages" aria-current={inMore ? 'true' : undefined}>
+        {extra.length > 0 && <button type="button" className="nav-item nav-more" popoverTarget="more-pages" aria-current={inMore ? 'true' : undefined}>
           {inMore && <span className="nav-active" />}
           <Icon name="more" size={20} />
           <span className="nav-label">More</span>
-        </button>
+        </button>}
       </nav>
       <div ref={popover} id="more-pages" className="popover more-pages" popover="auto">
         <ul>
