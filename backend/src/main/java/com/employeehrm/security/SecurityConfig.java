@@ -53,7 +53,7 @@ class SecurityConfig {
                         .requestMatchers("/api/session").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/api/session/password").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/employees", "/api/leave-requests", "/api/holidays").hasAnyRole(Roles.HR, Roles.EMPLOYEE)
+                        .requestMatchers(HttpMethod.GET, "/api/employees", "/api/leave-requests", "/api/leaves", "/api/holidays").hasAnyRole(Roles.HR, Roles.EMPLOYEE)
                         .requestMatchers(HttpMethod.POST, "/api/leave-requests").hasAnyRole(Roles.HR, Roles.EMPLOYEE)
                         .requestMatchers(HttpMethod.DELETE, "/api/leave-requests/*").hasAnyRole(Roles.HR, Roles.EMPLOYEE)
                         // Holidays change everyone's leave, and the HR team covers every country.

@@ -50,7 +50,8 @@ class AccessTest extends ApiTestBase {
             send(get("/api/" + path)).andExpect(status().isForbidden());
         }
         send(get("/api/leave-requests")).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].employeeId").value(AISHA));
-        send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(3)));
+        // Three for everywhere, and the UAE's own.
+        send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(27))).andExpect(jsonPath("$[?(@.country != '' && @.country != 'UAE')]", hasSize(0)));
     }
 
     @Test
@@ -92,7 +93,7 @@ class AccessTest extends ApiTestBase {
         rejected(send(put("/api/session/password"), "{\"current\":\"%s\",\"next\":\"short\"}".formatted(temporary)), "next", "at least 10");
         rejected(send(put("/api/session/password"), "{\"current\":\"%1$s\",\"next\":\"%1$s\"}".formatted(temporary)), "next", "just used");
         choosePassword(temporary);
-        send(get("/api/employees")).andExpect(jsonPath("$.items", hasSize(24)));
+        send(get("/api/employees")).andExpect(jsonPath("$.items", hasSize(47)));
         trySignIn(AISHA_EMAIL, temporary).andExpect(status().isBadRequest());
     }
 
@@ -142,7 +143,7 @@ class AccessTest extends ApiTestBase {
         rejected(trySignIn(AISHA_EMAIL, "wrong"), "password", "don’t match");
         send(get("/api/employees/9/login")).andExpect(jsonPath("$.ended").value(true)).andExpect(jsonPath("$.role").value("EMPLOYEE"));
         rejected(send(post("/api/employees/9/login"), "{\"role\":\"HR\"}"), "role", "has passed");
-        send(get("/api/employees")).andExpect(jsonPath("$.items", hasSize(24)));
+        send(get("/api/employees")).andExpect(jsonPath("$.items", hasSize(47)));
 
         send(put("/api/employees/9"), AISHA_DETAILS.formatted(AISHA_EMAIL)).andExpect(status().isOk());
         trySignIn(AISHA_EMAIL, PASSWORD).andExpect(status().isOk());

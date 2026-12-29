@@ -38,6 +38,10 @@ public class Holiday {
         return new HolidayDto(id, name, date, yearly, country);
     }
 
+    public boolean appliesIn(String where) {
+        return country.isEmpty() || country.equals(where);
+    }
+
     /** A yearly 29 February falls on the 28th in a common year, which is what withYear does. */
     public boolean fallsOn(LocalDate day) {
         return (yearly ? date.withYear(day.getYear()) : date).equals(day);

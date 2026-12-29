@@ -37,6 +37,8 @@ public class Employee {
     private LocalDate birthday;
     private BigDecimal salary;
     private int leaveTaken;
+    /** Decides between paternity and maternity leave. */
+    private String gender;
     /** Worked out from the location by the database. */
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
     @Column(insertable = false, updatable = false)
@@ -62,10 +64,11 @@ public class Employee {
         birthday = data.birthday();
         salary = data.salary();
         leaveTaken = data.leaveTaken();
+        gender = data.gender();
     }
 
     public EmployeeDto toDto() {
-        return new EmployeeDto(id, name, email, title, department, lead, location, type, format, status, start, lastDay, birthday, salary, leaveTaken);
+        return new EmployeeDto(id, name, email, title, department, lead, location, type, format, status, start, lastDay, birthday, salary, leaveTaken, gender);
     }
 
     public Long getId() {
@@ -90,6 +93,10 @@ public class Employee {
 
     public String getCountry() {
         return country;
+    }
+
+    public String getGender() {
+        return gender;
     }
 
     public int getLeaveTaken() {

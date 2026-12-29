@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { api } from './api'
-import { workingDays } from './format'
+import { holidaysIn, leaveDays } from './leaveRules'
 
 // What most pages need: leave requests, holidays, and either the workforce totals (HR) or
 // your own record (`me`, for employees). Nobody ever loads the whole employee list; pages
@@ -70,18 +70,28 @@ export async function updateEmployee(employee, changed) {
 
 async function remove(list, id) {
   await send(`${paths[list]}/${id}`, 'DELETE')
-  commit({ [list]: state[list].filter((entry) => entry.id !== id) })
+  commit({ [list]: state[list].filter((entry) => entry.id !== id), revision: state.revision + 1 })
 }
 
 async function add(list, item) {
   const saved = await send(paths[list], 'POST', item)
-  commit({ [list]: [...state[list], saved] })
+  commit({ [list]: [...state[list], saved], revision: state.revision + 1 })
   return () => remove(list, saved.id)
 }
 
 async function put(list, id, path, body) {
   const saved = await send(path, 'PUT', body)
-  commit({ [list]: state[list].map((entry) => (entry.id === id ? saved : entry)) })
+  commit({ [list]: state[list].map((entry) => (entry.id === id ? saved : entry)), revision: state.revision + 1 })
+}
+
+// `before` is what they had, so it can be put back.
+export async function setCompOff(employeeId, year, days, before) {
+  const change = async (next) => {
+    await send('leaves/comp-off', 'PUT', { employeeId, year, days: next })
+    commit({ revision: state.revision + 1 })
+  }
+  await change(days)
+  return () => change(before)
 }
 
 export const addRequest = (request) => add('requests', request)
@@ -116,7 +126,7 @@ export function useLoading() {
   return { status, message }
 }
 
-// Goes up whenever saved employees may have changed.
+// Goes up whenever saved employees, leave or holidays may have changed.
 export const useRevision = () => useSyncExternalStore(subscribe, () => state.revision)
 
 export function useHrm() {
@@ -129,7 +139,7 @@ export function useHrm() {
     requests: requests.map((request) => ({
       ...request,
       person: { name: request.name, department: request.department },
-      days: workingDays(request.from, request.to, holidays),
+      days: leaveDays(request.kind, request.from, request.to, holidaysIn(holidays, request.country)),
     })),
   }), [me, summary, requests, holidays])
 }

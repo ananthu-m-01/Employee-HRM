@@ -42,7 +42,10 @@ export function addMonths(iso, count) {
   return new Date(Date.UTC(year, month - 1 + count, Math.min(day, last))).toISOString().slice(0, 10)
 }
 
-// Weekdays between two days, leaving out every holiday given, whatever its country.
+// The country is the last part of a location: "Pune, India".
+export const countryOf = (location) => location.slice(location.lastIndexOf(',') + 1).trim()
+
+// Weekdays between two days, leaving out every holiday given.
 export function workingDays(from, to, holidays = []) {
   const isHoliday = (day) => holidays.some((holiday) => (holiday.yearly ? inYear(holiday.date, day.slice(0, 4)) : holiday.date) === day)
   let total = 0

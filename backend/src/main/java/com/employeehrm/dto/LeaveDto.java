@@ -8,7 +8,7 @@ import java.time.LocalDate;
 public record LeaveDto(
         Long id,
         @NotNull(message = "Choose who the leave is for.") Long employeeId,
-        @NotNull(message = "Choose a type.") @Pattern(regexp = "Annual leave|Sick leave|Parental leave|Unpaid leave", message = "Choose a type from the list.") String kind,
+        @NotNull(message = "Choose a type.") String kind,
         @NotNull(message = "Choose the first day.") LocalDate from,
         @NotNull(message = "Choose the last day.") LocalDate to,
         String status,

@@ -18,21 +18,21 @@ class ApiTest extends ApiTestBase {
 
     @Test
     void startsWithTheSampleCompany() throws Exception {
-        send(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(24))).andExpect(jsonPath("$.total").value(24));
+        send(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(47))).andExpect(jsonPath("$.total").value(47));
         send(get("/api/employees/1")).andExpect(jsonPath("$.name").value("Eliana Brooks")).andExpect(jsonPath("$.start").value("2026-12-21")).andExpect(jsonPath("$.lastDay").doesNotExist());
         send(get("/api/employees/10")).andExpect(jsonPath("$.name").value("Tomás Silva"));
         send(get("/api/leave-requests")).andExpect(jsonPath("$", hasSize(9)));
-        send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(3)));
+        send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(443)));
     }
 
     @Test
     void addsCleansAndRemovesAnEmployee() throws Exception {
         send(post("/api/employees"), PERSON).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.greaterThan(24)))
+                .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.greaterThan(47)))
                 .andExpect(jsonPath("$.name").value("Test Person")).andExpect(jsonPath("$.email").value("test.person@example.com"));
         rejected(send(post("/api/employees"), PERSON), "email", "already uses");
         send(delete("/api/employees/4")).andExpect(status().isNoContent());
-        send(get("/api/employees")).andExpect(jsonPath("$.total").value(24));
+        send(get("/api/employees")).andExpect(jsonPath("$.total").value(47));
     }
 
     @Test
@@ -55,7 +55,7 @@ class ApiTest extends ApiTestBase {
 
     @Test
     void newLeaveIsPendingWhateverIsSent() throws Exception {
-        leave(AISHA, "Annual leave", "2026-12-24", "2026-12-29").andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("pending"));
+        leave(AISHA, "Annual leave", "2027-12-27", "2027-12-29").andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("pending"));
     }
 
     @Test
@@ -63,7 +63,7 @@ class ApiTest extends ApiTestBase {
         rejected(leave(AISHA, "Annual leave", "2027-02-05", "2027-02-01"), "to", "before the first day");
         rejected(leave(AISHA, "Sick leave", "2026-12-25", "2026-12-27"), "to", "weekends or holidays");
         rejected(leave(AISHA, "Unpaid leave", "2027-01-04", "9999-01-01"), "to", "up to a year");
-        rejected(leave(AISHA, "Annual leave", "2027-01-04", "2027-03-05"), "kind", "only 25");
+        rejected(leave(AISHA, "Annual leave", "2027-01-04", "2027-03-05"), "kind", "only 12");
         rejected(leave(4, "Sick leave", "2026-12-31", "2027-01-04"), "from", "already has leave");
         rejected(leave(1, "Sick leave", "2026-12-01", "2026-12-02"), "from", "starts on 21 December 2026");
         rejected(leave(ETHAN, "Sick leave", "2026-12-30", "2027-01-04"), "to", "31 December 2026");
@@ -71,15 +71,19 @@ class ApiTest extends ApiTestBase {
         leave(AISHA, "Unpaid leave", "2027-01-04", "2027-03-05").andExpect(status().isCreated());
     }
 
-    /** Aisha has 8 days left in 2026: 24 and 28 to 31 December use 5, because Christmas Day is free. */
+    /** 11 of the 12 days are used first. Christmas Day 2028 is a Monday, so it is free. */
     @Test
     void holidaysDoNotUseLeave() throws Exception {
-        leave(AISHA, "Annual leave", "2026-12-14", "2026-12-23").andExpect(status().isCreated());
-        rejected(leave(AISHA, "Annual leave", "2026-12-24", "2026-12-25"), "kind", "needs 1 annual");
+        leave(AISHA, "Annual leave", "2028-12-07", "2028-12-21").andExpect(status().isCreated());
+        rejected(leave(AISHA, "Annual leave", "2028-12-22", "2028-12-26"), "kind", "needs 2 annual");
         send(post("/api/holidays"), """
-                {"name":"Extra","date":"2026-12-24","yearly":false,"country":"Japan"}""").andExpect(status().isCreated());
-        leave(AISHA, "Annual leave", "2026-12-24", "2026-12-28").andExpect(status().isBadRequest());
-        rejected(leave(AISHA, "Annual leave", "2026-12-24", "2026-12-25"), "to", "weekends or holidays");
+                {"name":"Extra","date":"2028-12-22","yearly":false,"country":"Japan"}""").andExpect(status().isCreated());
+        rejected(leave(AISHA, "Annual leave", "2028-12-22", "2028-12-26"), "kind", "needs 2 annual"); // she isn't in Japan
+        send(post("/api/holidays"), """
+                {"name":"Extra","date":"2028-12-22","yearly":false,"country":"UAE"}""").andExpect(status().isCreated());
+        rejected(leave(AISHA, "Annual leave", "2028-12-22", "2028-12-27"), "kind", "needs 2 annual");
+        rejected(leave(AISHA, "Annual leave", "2028-12-22", "2028-12-25"), "to", "weekends or holidays");
+        leave(AISHA, "Annual leave", "2028-12-22", "2028-12-26").andExpect(status().isCreated());
     }
 
     @Test

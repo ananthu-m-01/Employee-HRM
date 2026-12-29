@@ -35,9 +35,14 @@ For example, requesting leave goes through `LeaveController`, `LeaveService` (wh
 
 - The first start creates one HR login from `local.properties`. You choose your own password when you first sign in, and the one in the file stops working.
 - HR gives employees a login from their profile in the app. It shows a temporary password once, which the employee replaces when they sign in.
+- Everyone in `hr_team` is an employee too (`employee_id`), so they can take leave.
 - HR logins for `hr_team` only reach the country in their row; the global head has none, and reaches everyone. An employee's country is the last part of their location. To make logins for anyone in the team without one, stop the backend and run `mvn spring-boot:run "-Dspring-boot.run.arguments=--hrm.hr-logins-file=../private/hr-logins.csv"`. Hand out the temporary passwords in that file, then delete it.
 - Logins stop working after the employee's last working day, by the server's date. Cancelling the offboarding or moving the date brings them back.
 - Five wrong passwords lock an account for 15 minutes. Sessions end after two hours without use. They are kept in the database, so restarting the backend signs nobody out and several servers can share them.
+
+## Leave
+
+The `leaves` table holds the most of each kind one person can take in a year. Paternity leave is only for men and maternity leave only for women, by the `gender` on their record. Maternity leave counts every day, so 182 is 26 weeks; the others count working days. Comp off starts at zero, and HR sets it for each person and year (`comp_off`). Unpaid leave has no limit. Nobody can approve their own leave or set their own comp off, and HR for one country can't do either for other people in HR, so the leads' requests go to HR for all countries.
 
 ## API
 
@@ -54,9 +59,12 @@ Everything except `/api/session` needs a signed-in user. Employees only ever see
 | `/api/leave-requests` | GET, POST |
 | `/api/leave-requests/{id}` | DELETE |
 | `/api/leave-requests/{id}/status` | PUT |
-| `/api/holidays` | GET, POST |
+| `/api/leaves` | GET with `employeeId`, `year`: your own leave, or for HR an employee's: the total, taken and left for each kind |
+| `/api/leaves/comp-off` | PUT, HR only |
+| `/api/holidays` | GET (everywhere, plus the countries you cover, or your own), POST |
 | `/api/holidays/{id}` | PUT, DELETE |
 | `/api/hr-team` | GET, who runs HR in each country |
+| `/api/attendance?date&q&status&limit` | GET, check-in and check-out times for a day (HR only). Checking in after 09:20 is late |
 | `/api/calendar?from&to` | GET, counts per day |
 | `/api/calendar/{day}` | GET, the people on that day |
 | `/api/reports/{report}` | GET with `department`, `from`, `to`, `limit` |

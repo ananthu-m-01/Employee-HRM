@@ -24,7 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** HR for one country never reaches anyone else. In the sample company, Ravi (4) and Priyanka (13) are in India. */
+/** HR for one country never reaches anyone else. In the sample company, Ravi (4), Priyanka (13) and Vasudha (32), who runs HR there, are in India. */
 class CountryAccessTest extends ApiTestBase {
     private static final int RAVI = 4;
     private static final int PRIYANKA = 13;
@@ -84,7 +84,7 @@ class CountryAccessTest extends ApiTestBase {
         leave(AISHA, "Sick leave", "2027-02-01", "2027-02-02").andExpect(status().isCreated());
         become("India");
         send(get("/api/session")).andExpect(jsonPath("$.account.country").value("India"));
-        send(get("/api/employees")).andExpect(jsonPath("$.total").value(2)).andExpect(jsonPath("$.items", hasSize(2)));
+        send(get("/api/employees")).andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.items", hasSize(3)));
         send(get("/api/employees").param("q", "Aisha")).andExpect(jsonPath("$.total").value(0));
         send(get("/api/employees/" + RAVI)).andExpect(status().isOk());
         send(get("/api/employees/" + AISHA)).andExpect(status().isNotFound());
@@ -92,7 +92,7 @@ class CountryAccessTest extends ApiTestBase {
         int working = jdbc.queryForObject("select count(*) from employees where location like '%, India' and start_date <= current_date and (last_day is null or last_day >= current_date)", Integer.class);
         String summary = body("employees/summary");
         assertThat(JsonPath.<Integer>read(summary, "$.headcount")).isEqualTo(working);
-        assertThat(JsonPath.<List<String>>read(summary, "$.newest[*].location")).hasSize(2).allMatch(place -> place.endsWith(", India"));
+        assertThat(JsonPath.<List<String>>read(summary, "$.newest[*].location")).hasSize(3).allMatch(place -> place.endsWith(", India"));
         for (String split : List.of("formats", "types")) {
             assertThat(JsonPath.<java.util.Map<String, Integer>>read(summary, "$." + split).values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(working);
         }
@@ -140,7 +140,7 @@ class CountryAccessTest extends ApiTestBase {
         send(get("/api/hr-team")).andExpect(status().isForbidden());
         send(post("/api/holidays"), "{\"name\":\"Extra\",\"date\":\"2027-05-05\",\"yearly\":false,\"country\":\"India\"}").andExpect(status().isForbidden());
         send(delete("/api/holidays/3")).andExpect(status().isForbidden());
-        send(get("/api/holidays")).andExpect(status().isOk());
+        send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(35))).andExpect(jsonPath("$[?(@.country != '' && @.country != 'India')]", hasSize(0)));
     }
 
     @Test
@@ -175,10 +175,71 @@ class CountryAccessTest extends ApiTestBase {
     }
 
     @Test
+    void anHrLoginMadeAgainKeepsItsCountry() throws Exception {
+        send(delete("/api/employees/32/login")).andExpect(status().isNoContent());
+        String temporary = createLogin(32, "HR");
+        session = signIn("vasudha.ramanathan@example.com", temporary);
+        choosePassword(temporary);
+        send(get("/api/session")).andExpect(jsonPath("$.account.country").value("India"));
+        send(get("/api/employees")).andExpect(jsonPath("$.total").value(3));
+    }
+
+    /** Vasudha (32) leads India; Eleanor (25) is the global head. */
+    @Test
+    void hrTakesLeaveButNeverApprovesTheirOwn() throws Exception {
+        become("India");
+        String saved = leave(32, "Casual leave", "2027-03-01", "2027-03-02").andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("pending")).andExpect(jsonPath("$.hr").value(true)).andReturn().getResponse().getContentAsString();
+        String request = "/api/leave-requests/" + JsonPath.<Integer>read(saved, "$.id");
+        rejected(send(put(request + "/status"), "{\"status\":\"approved\"}"), "status", "your own leave");
+        rejected(send(put("/api/leaves/comp-off"), "{\"employeeId\":32,\"year\":2027,\"days\":5}"), "days", "your own comp off");
+        rejected(send(put("/api/employees/32"), PERSON.formatted("Pune, India")), "id", "has HR access");
+        var lead = session;
+
+        become("All countries");
+        send(put(request + "/status"), "{\"status\":\"approved\"}").andExpect(status().isOk());
+        send(put("/api/leaves/comp-off"), "{\"employeeId\":32,\"year\":2027,\"days\":2}").andExpect(status().isOk());
+        String own = leave(25, "Casual leave", "2027-03-01", "2027-03-02").andReturn().getResponse().getContentAsString();
+        String ownRequest = "/api/leave-requests/" + JsonPath.<Integer>read(own, "$.id");
+        rejected(send(put(ownRequest + "/status"), "{\"status\":\"approved\"}"), "status", "your own leave");
+        send(delete(ownRequest)).andExpect(status().isNoContent()); // still waiting, so it can be taken back
+
+        session = lead;
+        rejected(send(delete(request)), "status", "already decided");
+    }
+
+    /** Eleanor (25) works from the UK, but Harriet, who leads HR there, isn't above her. */
+    @Test
+    void aLeadCannotDecideForOtherHr() throws Exception {
+        String saved = leave(25, "Casual leave", "2027-03-01", "2027-03-02").andReturn().getResponse().getContentAsString();
+        String request = "/api/leave-requests/" + JsonPath.<Integer>read(saved, "$.id");
+        become("UK");
+        rejected(send(put(request + "/status"), "{\"status\":\"approved\"}"), "status", "has HR access");
+        rejected(send(delete(request)), "status", "has HR access");
+        rejected(send(put("/api/leaves/comp-off"), "{\"employeeId\":25,\"year\":2027,\"days\":5}"), "days", "has HR access");
+    }
+
+    /** Holi, Tuesday 23 March 2027, is free in India but not in the UAE. Good Friday that week is a holiday in India too. */
+    @Test
+    void onlyTheirOwnCountrysHolidaysAreFree() throws Exception {
+        rejected(leave(13, "Casual leave", "2027-03-23", "2027-03-23"), "to", "weekends or holidays");
+        leave(AISHA, "Casual leave", "2027-03-23", "2027-03-23").andExpect(status().isCreated()).andExpect(jsonPath("$.country").value("UAE"));
+        leave(13, "Casual leave", "2027-03-22", "2027-03-26").andExpect(status().isCreated());
+        send(get("/api/leaves?employeeId=13&year=2027")).andExpect(jsonPath("$.balances[?(@.kind == 'Casual leave')].waiting").value(3));
+        send(get("/api/reports/leave?from=2027-03-22&to=2027-03-26")).andExpect(jsonPath("$.rows[?(@.from == '2027-03-22')].days").value(3));
+    }
+
+    @Test
+    void attendanceStaysInTheirCountry() throws Exception {
+        become("India");
+        send(get("/api/attendance?date=2026-12-01")).andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.items", hasSize(3)));
+        send(get("/api/attendance?date=2026-12-01&q=Aisha")).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
     void theGlobalHeadSeesEveryone() throws Exception {
         become("All countries");
         send(get("/api/session")).andExpect(jsonPath("$.account.country").doesNotExist());
-        send(get("/api/employees")).andExpect(jsonPath("$.total").value(24));
+        send(get("/api/employees")).andExpect(jsonPath("$.total").value(47));
         send(get("/api/employees/" + AISHA)).andExpect(status().isOk());
         send(get("/api/hr-team")).andExpect(jsonPath("$", hasSize(23)));
         send(delete("/api/holidays/3")).andExpect(status().isNoContent());

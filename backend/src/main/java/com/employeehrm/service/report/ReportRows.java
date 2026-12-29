@@ -93,7 +93,7 @@ class ReportRows {
                     row.put("kind", request.kind());
                     row.put("from", request.from());
                     row.put("to", request.to());
-                    row.put("days", book.workingDays(request.from(), request.to()));
+                    row.put("days", book.days(request));
                     row.put("status", Character.toUpperCase(request.status().charAt(0)) + request.status().substring(1));
                     row.put("reason", request.reason());
                     sink.accept(row);

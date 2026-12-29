@@ -18,8 +18,20 @@ public class HrLead {
     private String city;
     private LocalDate startDate;
     private Long managerId;
+    private String gender;
+    private Long employeeId;
 
     protected HrLead() {}
+
+    /** Kept the same as their employee record. */
+    public void describe(String name, String email) {
+        this.name = name;
+        this.email = email;
+    }
+
+    public Long getEmployeeId() {
+        return employeeId;
+    }
 
     public Long getId() {
         return id;
@@ -39,6 +51,10 @@ public class HrLead {
 
     public String getCountry() {
         return country;
+    }
+
+    public String getGender() {
+        return gender;
     }
 
     public String getCity() {

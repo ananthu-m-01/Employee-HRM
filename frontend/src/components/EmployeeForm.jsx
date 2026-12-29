@@ -10,7 +10,7 @@ import Modal from './Modal'
 
 const blank = {
   name: '', title: '', email: '', department: '', lead: '', location: '', type: 'Probation', format: 'Office',
-  status: 'Onboarding', start: TODAY, salary: '', leaveTaken: 0, birthday: '',
+  status: 'Onboarding', start: TODAY, salary: '', leaveTaken: 0, birthday: '', gender: '',
 }
 
 // Whether the email is already taken is checked by the backend when saving.
@@ -18,7 +18,7 @@ function check(values) {
   const errors = {}
   const required = {
     name: 'Enter their name.', title: 'Enter a job title.', email: 'Enter a work email.', department: 'Choose a department.',
-    lead: 'Choose a lead.', location: 'Enter a location.', start: 'Choose a start date.', salary: 'Enter their monthly pay.',
+    lead: 'Choose a lead.', location: 'Enter a location.', start: 'Choose a start date.', salary: 'Enter their monthly pay.', gender: 'Choose a gender.',
   }
   for (const [field, message] of Object.entries(required)) if (!String(values[field]).trim()) errors[field] = message
   const email = values.email.trim().toLowerCase()
@@ -32,7 +32,7 @@ function check(values) {
 // Adds someone, or edits them when `employee` is given.
 export default function EmployeeForm({ employee, onClosed }) {
   const { country } = useSession().account // set for HR who only cover one
-  const [values, setValues] = useState(employee ? { ...employee, birthday: employee.birthday ?? '' } : blank)
+  const [values, setValues] = useState(employee ? { ...employee, birthday: employee.birthday ?? '', gender: employee.gender ?? '' } : blank)
   const [emailEdited, setEmailEdited] = useState(Boolean(employee))
   const [touched, setTouched] = useState({})
   const [submitted, setSubmitted] = useState(false)
@@ -92,6 +92,9 @@ export default function EmployeeForm({ employee, onClosed }) {
             <Field label="Working format">{(props) => <select {...props} {...bind('format')}><Options items={workingFormats} /></select>}</Field>
             <Field label="Start date" error={errorFor('start')}>{(props) => <input type="date" {...props} {...bind('start')} />}</Field>
             <Field label="Monthly pay (USD)" error={errorFor('salary')}>{(props) => <input type="number" inputMode="decimal" min="1" step="any" {...props} {...bind('salary')} />}</Field>
+            <Field label="Gender" error={errorFor('gender')} hint="Decides between paternity and maternity leave.">
+              {(props) => <select {...props} {...bind('gender')}><option value="" disabled>Choose</option><Options items={['Male', 'Female']} /></select>}
+            </Field>
             <Field label="Date of birth (optional)" error={errorFor('birthday')} hint="The calendar shows the day, never their age.">{(props) => <input type="date" {...props} {...bind('birthday')} />}</Field>
             {employee && employee.status !== 'Offboarding' && (
               <Field label="Status">{(props) => <select {...props} {...bind('status')}><Options items={['Onboarding', 'Active']} /></select>}</Field>

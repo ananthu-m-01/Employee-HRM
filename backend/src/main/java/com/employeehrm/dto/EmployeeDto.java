@@ -27,4 +27,5 @@ public record EmployeeDto(
         LocalDate lastDay,
         LocalDate birthday,
         @NotNull(message = "Enter their monthly pay.") @Positive(message = "Enter an amount above zero.") @Digits(integer = 10, fraction = 2, message = "Use up to 2 decimal places.") BigDecimal salary,
-        @PositiveOrZero(message = "Leave taken can’t be below zero.") int leaveTaken) {}
+        @PositiveOrZero(message = "Leave taken can’t be below zero.") int leaveTaken,
+        @Pattern(regexp = "Male|Female", message = "Choose a gender from the list.") String gender) {}

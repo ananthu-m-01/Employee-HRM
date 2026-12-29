@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getPersonAttendance } from '../data/attendance'
 import { longDate, plural } from '../lib/format'
+import { useSession } from '../lib/session'
 import { updateEmployee, useHrm } from '../lib/store'
 import { useRemote } from '../lib/useRemote'
 import { notify, notifyFailure } from '../lib/toast'
@@ -34,7 +35,8 @@ const forms = { edit: EmployeeForm, leave: LeaveForm, offboard: OffboardForm, lo
 // `selected` is { id }. The panel stays mounted after closing so it can slide
 // out; passing a new object opens it again.
 export default function EmployeePanel({ selected }) {
-  const { requests, holidays } = useHrm()
+  const { requests } = useHrm()
+  const { account } = useSession()
   const dialog = useRef(null)
   const [tab, setTab] = useState('profile')
   const [form, setForm] = useState(null)
@@ -80,7 +82,7 @@ export default function EmployeePanel({ selected }) {
             <button type="button" className="button" onClick={() => setForm('login')}>Login</button>
           </div>
           <Segmented label="Employee details" options={tabs} value={tab} onChange={setTab} />
-          <View employee={employee} requests={requests} holidays={holidays} />
+          <View employee={employee} requests={requests} canEdit={employee.id !== account.employeeId} />
         </div>
       </dialog>
       {/* One form may still be fading out when the next opens, so each clears only itself. */}

@@ -25,7 +25,8 @@ class SampleData implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         Integer rows = jdbc.queryForObject("select (select count(*) from employees) + (select count(*) from holidays)", Integer.class);
         if (rows != null && rows == 0) {
-            var script = new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource("sample-data.sql"));
+            var script = new ResourceDatabasePopulator(false, false, "UTF-8", new ClassPathResource("sample-data.sql"), new ClassPathResource("public-holidays.sql"),
+                    new ClassPathResource("sample-attendance.sql"));
             script.execute(dataSource);
         }
     }

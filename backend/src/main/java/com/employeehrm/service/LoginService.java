@@ -9,6 +9,7 @@ import com.employeehrm.model.Account;
 import com.employeehrm.model.Employee;
 import com.employeehrm.repository.AccountRepository;
 import com.employeehrm.repository.EmployeeRepository;
+import com.employeehrm.repository.HrTeamRepository;
 import com.employeehrm.security.Roles;
 import com.employeehrm.security.SignedIn;
 import java.util.Optional;
@@ -24,12 +25,16 @@ public class LoginService {
     private final EmployeeRepository employees;
     private final PasswordEncoder passwords;
     private final LastDay lastDay;
+    private final HrGuard guard;
+    private final HrTeamRepository team;
 
-    LoginService(AccountRepository accounts, EmployeeRepository employees, PasswordEncoder passwords, LastDay lastDay) {
+    LoginService(AccountRepository accounts, EmployeeRepository employees, PasswordEncoder passwords, LastDay lastDay, HrGuard guard, HrTeamRepository team) {
         this.accounts = accounts;
         this.employees = employees;
         this.passwords = passwords;
         this.lastDay = lastDay;
+        this.guard = guard;
+        this.team = team;
     }
 
     @Transactional(readOnly = true)
@@ -43,12 +48,13 @@ public class LoginService {
     public TemporaryLoginDto create(Long employeeId, NewLoginDto data, SignedIn signedIn) {
         refuseOwn(employeeId, signedIn);
         Employee employee = reached(employees.findForUpdate(employeeId), signedIn);
-        refuseHr(employeeId, signedIn);
+        guard.check(employeeId, signedIn, "role", "login");
         if (signedIn.isLimited() && !Roles.EMPLOYEE.equals(data.role())) throw new InvalidRequestException("role", "Only HR for all countries can give someone HR access.");
         if (lastDay.hasPassed(employeeId)) throw new InvalidRequestException("role", "Their last working day has passed, so a login wouldn’t work.");
         Account account = accounts.findByEmployeeId(employeeId).orElseGet(() -> new Account(employeeId, employee.getName(), employee.getEmail()));
         String password = TemporaryPassword.next();
-        account.setRole(data.role());
+        // A member of the HR team always gets their own country back, never every country.
+        account.setRole(data.role(), Roles.HR.equals(data.role()) ? team.findByEmployeeId(employeeId).orElse(null) : null);
         account.setPassword(passwords.encode(password), true);
         accounts.saveAndFlush(account);
         return new TemporaryLoginDto(account.getEmail(), password);
@@ -57,20 +63,13 @@ public class LoginService {
     public void remove(Long employeeId, SignedIn signedIn) {
         refuseOwn(employeeId, signedIn);
         reached(employees.findById(employeeId), signedIn);
-        refuseHr(employeeId, signedIn);
+        guard.check(employeeId, signedIn, "role", "login");
         accounts.findByEmployeeId(employeeId).ifPresent(accounts::delete);
     }
 
     /** Someone outside their reach looks the same as someone who doesn't exist. */
     private static Employee reached(Optional<Employee> employee, SignedIn signedIn) {
         return employee.filter(signedIn::mayActFor).orElseThrow(() -> new NotFoundException("This employee"));
-    }
-
-    /** Otherwise HR for one country could take over a login that reaches every country. */
-    private void refuseHr(Long employeeId, SignedIn signedIn) {
-        if (signedIn.isLimited() && accounts.findByEmployeeId(employeeId).filter(account -> Roles.HR.equals(account.getRole())).isPresent()) {
-            throw new InvalidRequestException("role", "This person has HR access, so only HR for all countries can change their login.");
-        }
     }
 
     /** Otherwise the last person in HR could lock everyone out. */

@@ -337,7 +337,7 @@ option { background: var(--float); color: var(--ink); }
 .chip[aria-pressed='false'] { background: none; color: var(--ink-2); text-decoration: line-through; }
 .chip[aria-pressed='false'] .key { opacity: 0.35; }
 .week-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding-bottom: 0.5rem; color: var(--ink-2); font-size: 0.8125rem; font-weight: 550; text-align: center; }
-.week { display: grid; grid-template: 2.25rem repeat(3, auto) minmax(1.25rem, 1fr) / repeat(7, minmax(0, 1fr)); min-height: 5.25rem; border-top: 1px solid var(--line); }
+.week { display: grid; grid-template: 2.25rem repeat(4, auto) minmax(1.25rem, 1fr) / repeat(7, minmax(0, 1fr)); min-height: 5.25rem; border-top: 1px solid var(--line); }
 .day { position: relative; grid-row: 1 / -1; border-radius: 14px; transition: background 140ms; }
 .day + .day::before { content: ''; position: absolute; inset: 0 auto 0 0; border-left: 1px solid var(--line); }
 .day-weekend { background: linear-gradient(var(--well), var(--well)) no-repeat; border-radius: 0; }
@@ -350,6 +350,7 @@ option { background: var(--float); color: var(--ink); }
 .day-more { position: absolute; inset: auto 0 0.125rem; color: var(--ink-2); font-size: 0.75rem; font-weight: 600; text-align: center; }
 .event { z-index: 1; align-self: start; overflow: hidden; margin: 0 4px 3px; padding: 0 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.3125rem; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .event-holiday { background: #237a3b; color: #fff; }
+.event-weekoff { background: var(--well); color: var(--ink-2); }
 .event-birthday { background: #8f5600; color: #fff; }
 .event-leave { background: #5f43ec; color: #fff; }
 .event-people { background: #07707f; color: #fff; }
@@ -363,6 +364,19 @@ option { background: var(--float); color: var(--ink); }
 .agenda li + li { border-top: 1px solid var(--line); }
 .agenda-item { display: grid; flex: 1; min-width: 0; padding: 0.6875rem 0; text-align: left; }
 .agenda-title { font-weight: 600; }
+.calendar-main { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.calendar-main > * { min-width: 0; }
+.calendar-legend { margin-bottom: 1rem; }
+.calendar-legend .event-weekoff { background: var(--ink-2); }
+.holiday-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); column-gap: 1.5rem; }
+.holiday-list li { display: flex; gap: 1rem; border-top: 1px solid var(--line); }
+.holiday-date { display: grid; flex: none; align-content: start; width: 3.75rem; padding: 0.6875rem 0; font-variant-numeric: tabular-nums; }
+.holiday-note { margin-bottom: 0.75rem; }
+
+/* Check-ins */
+.date-picker { height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--hover); font-variant-numeric: tabular-nums; }
+.attendance-note { margin-bottom: 0.875rem; }
+.attendance-table td { font-variant-numeric: tabular-nums; }
 
 /* Reports */
 .report-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
@@ -404,8 +418,23 @@ option { background: var(--float); color: var(--ink); }
 .panel-body .details div { align-items: center; }
 .panel-body .details div:first-child { border-top: 0; }
 .panel-note { padding: 0.5rem 0; }
-.balance { display: grid; gap: 0.5rem; padding: 0.5rem 0 1.25rem; }
-.balance strong { font-size: 1.5rem; letter-spacing: -0.03em; }
+/* Leave totals */
+.leave-balances { display: grid; justify-items: start; gap: 0.75rem; padding-bottom: 1.25rem; }
+.leave-balances .segmented button { min-width: 4rem; }
+.leave-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 100% / 2 - 0.5rem), 1fr)); gap: 1rem; width: 100%; }
+/* Each card shares its row's lines, so the numbers and bars sit level. */
+.leave-card { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0.75rem; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 22px; background: var(--hover); }
+.leave-card h3 { font-size: 1rem; font-weight: 600; }
+.leave-card header { display: flex; flex-wrap: wrap; align-content: start; justify-content: space-between; column-gap: 0.5rem; }
+.leave-available { color: var(--ink-2); font-size: 0.875rem; }
+.leave-available strong { margin-right: 0.125rem; color: var(--ink); font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.leave-card dl { display: grid; align-content: start; gap: 0.25rem; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.leave-card dl div { display: flex; justify-content: space-between; }
+.leave-card dt { color: var(--ink-2); }
+.leave-card dd { font-weight: 600; }
+.leave-card .link { font-size: 0.875rem; }
+@media (max-width: 30rem) { .leave-cards { gap: 0.75rem; } .leave-card { padding: 1rem; } .leave-available strong { font-size: 1.875rem; } }
+.leave-lookup { margin-bottom: 1rem; }
 .panel-close { position: absolute; top: 1.25rem; right: 1.25rem; }
 
 /* Forms */
@@ -563,6 +592,10 @@ option { background: var(--float); color: var(--ink); }
   .search input { font-size: 1rem; }
   .people :is(th, td):not(:first-child, :last-child), .hide-mobile { display: none; }
   .people :is(th, td):last-child { padding-right: 0; }
+  .attendance-table :is(th, td):not(.attendance-date) { display: table-cell; padding-right: 0.5rem; }
+  .attendance-table .avatar { display: none; }
+  .month-nav:has(.date-picker) { width: 100%; }
+  .date-picker { flex: 1; min-width: 0; height: 2.75rem; padding: 0 0.625rem; font-size: 0.9375rem; }
   .setting { grid-template-columns: minmax(0, 1fr); }
   .setting > .button { justify-self: start; }
   .fields { grid-template-columns: minmax(0, 1fr); }

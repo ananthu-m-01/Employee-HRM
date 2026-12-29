@@ -37,7 +37,7 @@ class ScaleTest extends ApiTestBase {
         send(get("/api/employees?q=TOMÁS&limit=1")).andExpect(jsonPath("$.items", hasSize(1))).andExpect(jsonPath("$.items[0].name").value("Tomás Silva"));
         send(get("/api/employees").param("q", "%")).andExpect(jsonPath("$.total").value(0));
         send(get("/api/employees").param("q", "_")).andExpect(jsonPath("$.total").value(0));
-        send(get("/api/employees?limit=3")).andExpect(jsonPath("$.items", hasSize(3))).andExpect(jsonPath("$.total").value(24));
+        send(get("/api/employees?limit=3")).andExpect(jsonPath("$.items", hasSize(3))).andExpect(jsonPath("$.total").value(47));
         send(get("/api/employees?limit=-5")).andExpect(jsonPath("$.items", hasSize(1)));
         send(get("/api/employees?sort=salary")).andExpect(status().isBadRequest());
         send(get("/api/employees?limit=many")).andExpect(status().isBadRequest());
@@ -88,7 +88,7 @@ class ScaleTest extends ApiTestBase {
         for (String id : new String[] {"employees", "balances", "movement", "attendance", "pay"}) {
             send(get("/api/reports/" + id + "?limit=5")).andExpect(status().isOk()).andExpect(jsonPath("$.rows", hasSize(5)));
         }
-        send(get("/api/reports/employees?limit=5")).andExpect(jsonPath("$.total").value(24)).andExpect(jsonPath("$.figures[0].value").value(24.0));
+        send(get("/api/reports/employees?limit=5")).andExpect(jsonPath("$.total").value(47)).andExpect(jsonPath("$.figures[0].value").value(47.0));
         send(get("/api/reports/leave")).andExpect(jsonPath("$.total").value(9));
         send(get("/api/reports/leave?from=2030-01-01&to=2030-02-01")).andExpect(jsonPath("$.total").value(0)).andExpect(jsonPath("$.breakdown", hasSize(0)));
         send(get("/api/reports/balances?department=Finance")).andExpect(jsonPath("$.breakdown", hasSize(1)));
@@ -102,7 +102,7 @@ class ScaleTest extends ApiTestBase {
         send(post("/api/employees"), PERSON.formatted("=HYPERLINK(1)", "formula", "Active", "2020-01-01", "null", "1990-01-01").replace("Analyst", "Analyst, senior")).andExpect(status().isCreated());
         String file = send(get("/api/reports/employees/file")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(file).startsWith("\uFEFFEmployee,Department,Job title").contains("'=HYPERLINK(1),Finance,\"Analyst, senior\"").contains("Tomás Silva");
-        assertThat(file.lines().count()).isEqualTo(26);
+        assertThat(file.lines().count()).isEqualTo(49);
         assertThat(jdbc.queryForObject("select count(*) from audit_log where path = '/api/reports/employees/file' and account_id is not null", Integer.class)).isEqualTo(1);
         send(delete("/api/employees/4")).andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("select count(*) from audit_log where method = 'DELETE' and path = '/api/employees/4' and status = 204", Integer.class)).isEqualTo(1);

@@ -44,6 +44,7 @@ public class Account {
 
     public Account(HrLead lead) {
         this.lead = lead;
+        employeeId = lead.getEmployeeId();
         role = "HR";
         describe(lead.getName(), lead.getEmail());
     }
@@ -74,12 +75,19 @@ public class Account {
         return matches;
     }
 
-    public void setRole(String role) {
+    /** `lead` is their place in the HR team, which sets the country they reach. */
+    public void setRole(String role, HrLead lead) {
         this.role = role;
+        this.lead = lead;
     }
 
     public AccountDto toDto() {
         return new AccountDto(id, employeeId, name, email, role, temporaryPassword, getCountry());
+    }
+
+    /** Known for the HR team. An employee's is on their own record. */
+    public String getGender() {
+        return lead == null ? null : lead.getGender();
     }
 
     /** The only country an HR login reaches, or null for no limit. */

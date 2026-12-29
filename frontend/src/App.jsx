@@ -8,9 +8,11 @@ import Skeleton from './components/Skeleton'
 import Toaster from './components/Toaster'
 import { TODAY } from './data/hrmData'
 import { plural } from './lib/format'
+import { toReview } from './lib/leaveRules'
 import { useRoute } from './lib/router'
 import { signOut, start, useSession } from './lib/session'
 import { load as loadData, useHrm, useLoading } from './lib/store'
+import MyCalendar from './pages/MyCalendar'
 import MyLeave from './pages/MyLeave'
 import MyProfile from './pages/MyProfile'
 import Overview from './pages/Overview'
@@ -42,6 +44,7 @@ const hrPages = [
 const employeePages = [
   { id: 'profile', label: 'My profile', Page: MyProfile },
   { id: 'leave', label: 'Leave', Page: MyLeave },
+  { id: 'calendar', label: 'Calendar', Page: MyCalendar },
   hrPages.at(-1),
 ]
 
@@ -55,7 +58,7 @@ function Workspace({ account }) {
   const { summary, requests } = useHrm()
   const { status, message } = useLoading()
   const { Page, label } = pages.find((page) => page.id === route)
-  const pending = requests.filter((request) => request.status === 'pending').length
+  const pending = toReview(requests, account).length
   useEffect(() => {
     document.title = `${label} · Employee HRM`
   }, [label])

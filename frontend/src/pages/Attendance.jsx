@@ -1,4 +1,5 @@
 import AttendanceOverview from '../components/AttendanceOverview'
+import AttendanceTable from '../components/AttendanceTable'
 import { getAbsencePattern } from '../data/attendance'
 import { months } from '../data/hrmData'
 import { percent } from '../lib/format'
@@ -34,6 +35,7 @@ export default function Attendance() {
           </table>
         </div>
       </section>
+      <AttendanceTable />
     </>
   )
 }

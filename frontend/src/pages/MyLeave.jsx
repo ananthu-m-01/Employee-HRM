@@ -1,21 +1,12 @@
 import { useState } from 'react'
 import { Leave } from '../components/EmployeeViews'
 import LeaveForm from '../components/LeaveForm'
-import { cancelRequest, useHrm } from '../lib/store'
-import { notify, notifyFailure } from '../lib/toast'
+import { cancelLeave } from '../lib/cancelLeave'
+import { useHrm } from '../lib/store'
 
 export default function MyLeave() {
-  const { me: employee, requests, holidays } = useHrm()
+  const { me: employee, requests } = useHrm()
   const [requesting, setRequesting] = useState(false)
-
-  async function cancel({ id }) {
-    try {
-      await cancelRequest(id)
-      notify('Request cancelled')
-    } catch (error) {
-      notifyFailure(error.message)
-    }
-  }
 
   return (
     <>
@@ -24,7 +15,7 @@ export default function MyLeave() {
         <button type="button" className="button button-primary" onClick={() => setRequesting(true)}>Request leave</button>
       </header>
       <section className="card">
-        <Leave employee={employee} requests={requests} holidays={holidays} onCancel={cancel} />
+        <Leave employee={employee} requests={requests} onCancel={cancelLeave} />
       </section>
       {requesting && <LeaveForm employee={employee} own onClosed={() => setRequesting(false)} />}
     </>

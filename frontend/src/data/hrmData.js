@@ -13,7 +13,7 @@ export const departments = [
   'Cloud', 'Consulting', 'Data', 'Design', 'Development', 'Engineering', 'Finance', 'Legal', 'Marketing', 'Operations', 'People', 'Product', 'Sales', 'Security', 'Support',
 ]
 export const leads = [
-  'Amelia', 'Ananya', 'Arjun', 'Chloe', 'Christopher', 'Daniel', 'Donald', 'Grace', 'Helena', 'Henrik', 'Jonathan', 'Kenji', 'Leila', 'Meera', 'Omar', 'Priya', 'Rachel', 'Sofia', 'Victor', 'Viktor',
+  'Amelia', 'Ananya', 'Arjun', 'Chloe', 'Christopher', 'Daniel', 'Donald', 'Eleanor', 'Grace', 'Helena', 'Henrik', 'Jonathan', 'Kenji', 'Leila', 'Meera', 'Omar', 'Priya', 'Rachel', 'Sofia', 'Victor', 'Viktor',
 ]
 export const contractTypes = ['Permanent', 'Contract', 'Probation']
 export const workingFormats = ['Office', 'Hybrid', 'Remote']

@@ -8,7 +8,7 @@ import com.employeehrm.exception.NotFoundException;
 import com.employeehrm.model.Employee;
 import com.employeehrm.repository.AccountRepository;
 import com.employeehrm.repository.EmployeeRepository;
-import com.employeehrm.security.Roles;
+import com.employeehrm.repository.HrTeamRepository;
 import com.employeehrm.security.SignedIn;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,8 +28,12 @@ public class EmployeeService {
 
     private final EmployeeRepository employees;
     private final AccountRepository accounts;
+    private final HrGuard guard;
+    private final HrTeamRepository team;
 
-    EmployeeService(EmployeeRepository employees, AccountRepository accounts) {
+    EmployeeService(EmployeeRepository employees, AccountRepository accounts, HrGuard guard, HrTeamRepository team) {
+        this.guard = guard;
+        this.team = team;
         this.employees = employees;
         this.accounts = accounts;
     }
@@ -56,7 +60,7 @@ public class EmployeeService {
 
     public EmployeeDto update(Long id, EmployeeDto data, SignedIn signedIn) {
         Employee employee = reached(employees.findForUpdate(id), signedIn);
-        refuseHr(id, signedIn);
+        guard.check(id, signedIn, "id", "record");
         return save(employee, data, signedIn);
     }
 
@@ -64,20 +68,13 @@ public class EmployeeService {
     public void delete(Long id, SignedIn signedIn) {
         if (id.equals(signedIn.employeeId())) throw new InvalidRequestException("id", "You can’t remove yourself.");
         Employee employee = reached(employees.findById(id), signedIn);
-        refuseHr(id, signedIn);
+        guard.check(id, signedIn, "id", "record");
         employees.delete(employee);
     }
 
     /** Someone outside their reach looks the same as someone who doesn't exist. */
     private static Employee reached(Optional<Employee> employee, SignedIn signedIn) {
         return employee.filter(signedIn::mayActFor).orElseThrow(() -> new NotFoundException("This employee"));
-    }
-
-    /** HR for one country can't change the record behind a login that reaches more than theirs. */
-    private void refuseHr(Long id, SignedIn signedIn) {
-        if (signedIn.isLimited() && accounts.findByEmployeeId(id).filter(account -> Roles.HR.equals(account.getRole())).isPresent()) {
-            throw new InvalidRequestException("id", "This person has HR access, so only HR for all countries can change their record.");
-        }
     }
 
     private EmployeeDto save(Employee employee, EmployeeDto data, SignedIn signedIn) {
@@ -102,6 +99,7 @@ public class EmployeeService {
         if (!signedIn.mayActFor(employee)) throw new InvalidRequestException("location", "This must be in " + signedIn.country() + ", written like “City, " + signedIn.country() + "”.");
         EmployeeDto saved = employee.toDto();
         accounts.findByEmployeeId(saved.id()).ifPresent(account -> account.describe(saved.name(), saved.email()));
+        team.findByEmployeeId(saved.id()).ifPresent(member -> member.describe(saved.name(), saved.email()));
         return saved;
     }
 }

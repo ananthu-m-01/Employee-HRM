@@ -38,7 +38,7 @@ class FirstHr implements ApplicationRunner {
             return;
         }
         Account account = new Account(null, name.trim(), email.trim().toLowerCase(Locale.ROOT));
-        account.setRole(Roles.HR);
+        account.setRole(Roles.HR, null);
         account.setPassword(passwords.encode(password), true);
         accounts.save(account);
     }

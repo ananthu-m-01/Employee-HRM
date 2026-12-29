@@ -1,34 +1,26 @@
-import { daysBetween, longDate, plural, workingDays } from './format'
+import { countryOf, daysBetween, longDate, plural, workingDays } from './format'
 
-export const leaveKinds = ['Annual leave', 'Sick leave', 'Parental leave', 'Unpaid leave']
-const ANNUAL_DAYS = 25
-const TRACKED_YEAR = 2026 // `leaveTaken` on an employee covers this year, before the requests we hold
+export const UNPAID = 'Unpaid leave' // has no yearly limit
+const CALENDAR_KINDS = ['Maternity leave'] // weekends and holidays count too
 const LONGEST = 366
 
 const overlaps = (a, b) => a.from <= b.to && a.to >= b.from
 
-function daysInYear({ from, to }, year, holidays) {
+// The holidays someone in this country gets: their own and those for everywhere.
+export const holidaysIn = (holidays, country) => holidays.filter((holiday) => holiday.country === '' || holiday.country === country)
+
+export const leaveDays = (kind, from, to, holidays) => (CALENDAR_KINDS.includes(kind) ? daysBetween(from, to) + 1 : workingDays(from, to, holidays))
+
+function daysInYear({ kind, from, to }, year, holidays) {
   const first = from > `${year}-01-01` ? from : `${year}-01-01`
   const last = to < `${year}-12-31` ? to : `${year}-12-31`
-  return first > last ? 0 : workingDays(first, last, holidays)
+  return first > last ? 0 : leaveDays(kind, first, last, holidays)
 }
 
-// A full year is 25 days; people who start part-way through get a share of it.
-function allowance(employee, year) {
-  const [startYear, startMonth] = employee.start.split('-').map(Number)
-  if (startYear > year) return 0
-  return startYear < year ? ANNUAL_DAYS : Math.ceil((ANNUAL_DAYS * (13 - startMonth)) / 12)
-}
-
-// Pending requests count as used, so the same days can't be promised twice.
-export function annualBalance(employee, year, requests, holidays) {
-  const booked = requests
-    .filter((request) => request.employeeId === employee.id && request.kind === 'Annual leave' && request.status !== 'declined')
-    .reduce((sum, request) => sum + daysInYear(request, year, holidays), 0)
-  const total = allowance(employee, year)
-  const used = (year === TRACKED_YEAR ? employee.leaveTaken : 0) + booked
-  return { total, used, left: Math.max(0, total - used) }
-}
+// The requests this person in HR can decide on: never their own, and HR for one country leaves
+// other people in HR to HR for all countries. The backend checks the same.
+export const toReview = (requests, account) =>
+  requests.filter((request) => request.status === 'pending' && request.employeeId !== account.employeeId && !(account.country && request.hr))
 
 export const teammatesAway = (request, person, requests) =>
   requests.filter((other) =>
@@ -36,7 +28,8 @@ export const teammatesAway = (request, person, requests) =>
   ).map((other) => other.person.name)
 
 // Returns { errors, days, skipped, balances, away } for a request that is being filled in.
-export function checkLeave({ employee, kind, from, to }, requests, holidays) {
+// `years` holds what the backend says is left, as { 2026: [{ kind, left }] }.
+export function checkLeave({ employee, kind, from, to }, requests, allHolidays, years) {
   const errors = {}
   if (!employee) errors.employeeId = 'Choose who the leave is for.'
   if (!from) errors.from = 'Choose the first day.'
@@ -49,21 +42,22 @@ export function checkLeave({ employee, kind, from, to }, requests, holidays) {
   else if (employee.lastDay && to > employee.lastDay) errors.to = `${employee.name}’s last working day is ${longDate(employee.lastDay)}.`
   if (Object.keys(errors).length > 0) return { errors }
 
-  const days = workingDays(from, to, holidays)
-  const skipped = workingDays(from, to) - days // holidays that fall on a weekday
-  if (days === 0) return { errors: { to: 'These dates are all weekends or holidays.' } }
+  const holidays = holidaysIn(allHolidays, countryOf(employee.location))
+  const days = leaveDays(kind, from, to, holidays)
+  const calendar = CALENDAR_KINDS.includes(kind)
+  const skipped = calendar ? 0 : workingDays(from, to) - days // holidays that fall on a weekday
+  if (workingDays(from, to, holidays) === 0) return { errors: { to: 'These dates are all weekends or holidays.' } }
   if (requests.some((other) => other.employeeId === employee.id && other.status !== 'declined' && overlaps({ from, to }, other))) {
     return { errors: { from: `${employee.name} already has leave on some of these dates.` } }
   }
 
   const balances = []
-  if (kind === 'Annual leave') {
-    for (const year of new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))])) {
-      const needed = daysInYear({ from, to }, year, holidays)
-      const { left } = annualBalance(employee, year, requests, holidays)
-      if (needed > left) errors.kind = `This needs ${plural(needed, 'day')} from ${year}, and ${left === 0 ? 'none are' : `${left} ${left === 1 ? 'is' : 'are'}`} left. Shorten it or choose another type.`
-      else if (needed > 0) balances.push({ year, left, after: left - needed })
-    }
+  for (const year of new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))])) {
+    const left = years[year]?.find((balance) => balance.kind === kind)?.left
+    if (left === undefined) continue // unpaid, or still loading: the backend checks again anyway
+    const needed = daysInYear({ kind, from, to }, year, holidays)
+    if (needed > left) errors.kind = `This needs ${plural(needed, 'day')} from ${year}, and ${left === 0 ? 'none are' : `${left} ${left === 1 ? 'is' : 'are'}`} left. Shorten it or choose another type.`
+    else if (needed > 0) balances.push({ year, left, after: left - needed })
   }
-  return { errors, days, skipped, balances, away: teammatesAway({ from, to }, employee, requests) }
+  return { errors, days, calendar, skipped, balances, away: teammatesAway({ from, to }, employee, requests) }
 }

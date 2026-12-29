@@ -52,7 +52,7 @@ export default function HolidayForm({ holiday, date, onClosed }) {
           <div className="fields">
             <Field label="Name" error={errorFor('name')} wide>{(props) => <input {...props} {...bind('name')} maxLength="60" autoComplete="off" />}</Field>
             <Field label="Date" error={errorFor('date')}>{(props) => <input type="date" {...props} {...bind('date')} />}</Field>
-            <Field label="Where" hint="Nobody uses leave on this day, wherever it’s set.">
+            <Field label="Where" hint="People there don’t use leave on this day.">
               {(props) => <select {...props} {...bind('country')}><option value="">Everywhere</option><Options items={countries} /></select>}
             </Field>
             <label className="check field-wide">

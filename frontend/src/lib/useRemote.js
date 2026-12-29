@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useRevision } from './store'
 
-// Reads something from the backend, again whenever employees change. With `keep`, what was
+// Reads something from the backend, again whenever something is saved. With `keep`, what was
 // there before stays until the new answer arrives. No path means nothing to read yet.
 export function useRemote(path, { keep = false } = {}) {
   const revision = useRevision()

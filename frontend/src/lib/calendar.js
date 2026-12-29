@@ -73,6 +73,23 @@ export function getEvents({ people, requests, holidays }, from, to) {
     .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind) || a.from.localeCompare(b.from) || a.title.localeCompare(b.title))
 }
 
+// Holidays between two days, with the same one in several countries as a single entry:
+// { id, day, name, countries, items }. A holiday for everywhere has no countries.
+export function groupHolidays(holidays, from, to) {
+  const groups = new Map()
+  for (const holiday of holidays) {
+    const days = holiday.yearly ? [...new Set([from, to].map((day) => inYear(holiday.date, day.slice(0, 4))))] : [holiday.date]
+    for (const day of days.filter((iso) => iso >= from && iso <= to)) {
+      const id = `${day}-${holiday.name}-${holiday.country === '' ? 'all' : 'some'}`
+      const group = groups.get(id) ?? { id, day, name: holiday.name, countries: [], items: [] }
+      if (holiday.country) group.countries.push(holiday.country)
+      group.items.push(holiday)
+      groups.set(id, group)
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name))
+}
+
 // Places a week's events in rows so none overlap. One-off events go first, so a
 // payday is never crowded out by leave. Events that don't fit in `limit` rows are
 // counted per day instead, for the "+2" at the foot of the day.

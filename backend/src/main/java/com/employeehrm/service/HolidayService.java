@@ -3,8 +3,11 @@ package com.employeehrm.service;
 import com.employeehrm.dto.HolidayDto;
 import com.employeehrm.exception.InvalidRequestException;
 import com.employeehrm.exception.NotFoundException;
+import com.employeehrm.model.Employee;
 import com.employeehrm.model.Holiday;
+import com.employeehrm.repository.EmployeeRepository;
 import com.employeehrm.repository.HolidayRepository;
+import com.employeehrm.security.SignedIn;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,14 +16,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class HolidayService {
     private final HolidayRepository holidays;
+    private final EmployeeRepository employees;
 
-    HolidayService(HolidayRepository holidays) {
+    HolidayService(HolidayRepository holidays, EmployeeRepository employees) {
         this.holidays = holidays;
+        this.employees = employees;
     }
 
+    /** Employees get their own country's, HR for one country theirs, and HR for all countries every one. */
     @Transactional(readOnly = true)
-    public List<HolidayDto> all() {
-        return holidays.findAllByOrderById().stream().map(Holiday::toDto).toList();
+    public List<HolidayDto> all(SignedIn signedIn) {
+        List<Holiday> found = signedIn.isLimited() ? holidays.findFor(signedIn.country())
+                : signedIn.isHr() ? holidays.findAllByOrderById()
+                : holidays.findFor(employees.findById(signedIn.employeeId()).map(Employee::getCountry).orElse(null));
+        return found.stream().map(Holiday::toDto).toList();
     }
 
     public HolidayDto add(HolidayDto data) {

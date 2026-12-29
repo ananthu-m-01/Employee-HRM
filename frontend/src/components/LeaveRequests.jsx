@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { dateRange, plural } from '../lib/format'
-import { teammatesAway } from '../lib/leaveRules'
+import { teammatesAway, toReview } from '../lib/leaveRules'
+import { useSession } from '../lib/session'
 import { decideRequest, useHrm } from '../lib/store'
 import { notify, notifyFailure } from '../lib/toast'
 import Avatar from './Avatar'
@@ -8,9 +9,10 @@ import Avatar from './Avatar'
 // The requests still waiting for a decision.
 export default function LeaveRequests() {
   const { requests } = useHrm()
+  const { account } = useSession()
   const list = useRef(null)
   const [deciding, setDeciding] = useState(false)
-  const pending = requests.filter((request) => request.status === 'pending').sort((a, b) => a.from.localeCompare(b.from))
+  const pending = toReview(requests, account).sort((a, b) => a.from.localeCompare(b.from))
 
   async function decide({ id, person }, status) {
     if (deciding) return
