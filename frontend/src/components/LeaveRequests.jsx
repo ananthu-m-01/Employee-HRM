@@ -1,0 +1,47 @@
+import { useRef } from 'react'
+import { dateRange, plural } from '../lib/format'
+import { teammatesAway } from '../lib/leaveRules'
+import { decideRequest, useHrm } from '../lib/store'
+import { notify } from '../lib/toast'
+import Avatar from './Avatar'
+
+// The requests still waiting for a decision.
+export default function LeaveRequests() {
+  const { requests } = useHrm()
+  const list = useRef(null)
+  const pending = requests.filter((request) => request.status === 'pending').sort((a, b) => a.from.localeCompare(b.from))
+
+  function decide({ id, person }, status) {
+    const undo = decideRequest(id, status)
+    notify(`${person.name}’s leave ${status}`, undo)
+    list.current.focus() // the button that had focus is about to go
+  }
+
+  return (
+    <div ref={list} className="requests" tabIndex={-1} role="group" aria-label="Requests to review">
+      {pending.length === 0 ? <p className="muted panel-note">Nothing to review.</p> : (
+        <ul className="rows">
+          {pending.map((request) => {
+            const { id, person, kind, from, to, days, reason } = request
+            const away = teammatesAway(request, person, requests)
+            return (
+              <li key={id} className="row">
+                <Avatar name={person.name} />
+                <div className="row-main">
+                  <p className="row-title">{person.name}</p>
+                  <p className="muted">{kind}, {dateRange(from, to)} ({plural(days, 'day')})</p>
+                  {reason && <p className="muted reason">{reason}</p>}
+                  {away.length > 0 && <p className="row-warning">Also away: {away.join(', ')}</p>}
+                </div>
+                <div className="row-actions">
+                  <button type="button" className="button" aria-label={`Decline ${person.name}’s request`} onClick={() => decide(request, 'declined')}>Decline</button>
+                  <button type="button" className="button button-primary" aria-label={`Approve ${person.name}’s request`} onClick={() => decide(request, 'approved')}>Approve</button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}

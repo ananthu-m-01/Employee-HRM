@@ -1,0 +1,45 @@
+# Employee HRM frontend
+
+React 19 and Vite, with hand-written CSS and SVG charts.
+
+## Run it
+
+Needs Node.js ^20.19.0 || >=22.12.0.
+
+```sh
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the development server |
+| `npm run build` | Builds the site into `dist` |
+| `npm run preview` | Serves the built site |
+| `npm run lint` | Checks the code with Oxlint |
+
+## Pages
+
+- **Overview:** headcount, attendance, satisfaction and leave to review
+- **Employees:** search, add, edit and offboard people
+- **Attendance:** trends by day, week, month, quarter and year
+- **Leave:** requests, approvals and who's away
+- **Calendar:** leave, public holidays, birthdays, joiners and leavers
+- **Payroll:** monthly cost and cost by team
+- **Reports:** six reports with CSV export
+- **Settings:** light and dark mode, and resetting the sample data
+
+## Where things are
+
+| Folder | Contents |
+| --- | --- |
+| `src/pages` | One file per page |
+| `src/components` | Shared pieces such as forms, charts and panels |
+| `src/data` | Sample data and the figures worked out from it |
+| `src/lib` | Saving, routing, dates, leave rules and theme |
+
+## Data
+
+All people and figures are made up. Employees, leave and holidays are saved in the browser's `localStorage` by `src/lib/store.js`. When the backend exists, its actions are the place to call the API.
