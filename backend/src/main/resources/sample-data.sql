@@ -41,7 +41,33 @@ insert into holidays (id, name, holiday_date, yearly, country) values
   (2, 'Labour Day', '2026-05-01', true, ''),
   (3, 'Christmas Day', '2026-12-25', true, '');
 
+insert into hr_team (id, name, email, title, country, city, start_date, manager_id) values
+  (1, 'Eleanor Ashworth', 'eleanor.ashworth@example.com', 'Global Head of HR', null, 'London', '2012-04-16', null),
+  (2, 'Matilda Thornbury', 'matilda.thornbury@example.com', 'HR Lead, Australia', 'Australia', 'Sydney', '2017-02-06', 1),
+  (3, 'Thiago Vasconcelos', 'thiago.vasconcelos@example.com', 'HR Lead, Brazil', 'Brazil', 'São Paulo', '2019-08-12', 1),
+  (4, 'Genevieve Tremblay', 'genevieve.tremblay@example.com', 'HR Lead, Canada', 'Canada', 'Toronto', '2016-05-16', 1),
+  (5, 'Camille Rousselet', 'camille.rousselet@example.com', 'HR Lead, France', 'France', 'Paris', '2018-09-03', 1),
+  (6, 'Annika Lindemann', 'annika.lindemann@example.com', 'HR Lead, Germany', 'Germany', 'Berlin', '2015-11-02', 1),
+  (7, 'Abena Asantewaa', 'abena.asantewaa@example.com', 'HR Lead, Ghana', 'Ghana', 'Accra', '2021-03-15', 1),
+  (8, 'Vasudha Ramanathan', 'vasudha.ramanathan@example.com', 'HR Lead, India', 'India', 'Bengaluru', '2014-07-14', 1),
+  (9, 'Niamh Gallagher', 'niamh.gallagher@example.com', 'HR Lead, Ireland', 'Ireland', 'Dublin', '2018-01-22', 1),
+  (10, 'Lorenzo Bellandi', 'lorenzo.bellandi@example.com', 'HR Lead, Italy', 'Italy', 'Milan', '2020-10-05', 1),
+  (11, 'Haruka Miyazawa', 'haruka.miyazawa@example.com', 'HR Lead, Japan', 'Japan', 'Tokyo', '2017-04-03', 1),
+  (12, 'Salma Benkirane', 'salma.benkirane@example.com', 'HR Lead, Morocco', 'Morocco', 'Casablanca', '2022-02-07', 1),
+  (13, 'Chinedu Obiakor', 'chinedu.obiakor@example.com', 'HR Lead, Nigeria', 'Nigeria', 'Lagos', '2020-06-15', 1),
+  (14, 'Ingrid Solheim', 'ingrid.solheim@example.com', 'HR Lead, Norway', 'Norway', 'Oslo', '2019-01-14', 1),
+  (15, 'Katarzyna Zawadzka', 'katarzyna.zawadzka@example.com', 'HR Lead, Poland', 'Poland', 'Warsaw', '2018-06-04', 1),
+  (16, 'Mafalda Figueiredo', 'mafalda.figueiredo@example.com', 'HR Lead, Portugal', 'Portugal', 'Lisbon', '2021-09-13', 1),
+  (17, 'Hui Min Teoh', 'hui.min.teoh@example.com', 'HR Lead, Singapore', 'Singapore', 'Singapore', '2016-10-17', 1),
+  (18, 'Thandiwe Mokoena', 'thandiwe.mokoena@example.com', 'HR Lead, South Africa', 'South Africa', 'Cape Town', '2020-03-02', 1),
+  (19, 'Carmen Villanueva', 'carmen.villanueva@example.com', 'HR Lead, Spain', 'Spain', 'Madrid', '2017-09-11', 1),
+  (20, 'Emre Yildirim', 'emre.yildirim@example.com', 'HR Lead, Türkiye', 'Türkiye', 'Istanbul', '2021-05-10', 1),
+  (21, 'Noura Al Suwaidi', 'noura.al.suwaidi@example.com', 'HR Lead, UAE', 'UAE', 'Dubai', '2019-04-07', 1),
+  (22, 'Harriet Pemberton', 'harriet.pemberton@example.com', 'HR Lead, UK', 'UK', 'London', '2015-03-09', 1),
+  (23, 'Marcus Whitfield', 'marcus.whitfield@example.com', 'HR Lead, USA', 'USA', 'Seattle', '2014-10-20', 1);
+
 -- The rows above set their own ids, so continue counting after them.
 alter table employees alter column id restart with 25;
 alter table leave_requests alter column id restart with 10;
 alter table holidays alter column id restart with 4;
+alter table hr_team alter column id restart with 24;

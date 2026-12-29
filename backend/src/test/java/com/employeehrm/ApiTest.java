@@ -18,9 +18,9 @@ class ApiTest extends ApiTestBase {
 
     @Test
     void startsWithTheSampleCompany() throws Exception {
-        send(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(24)))
-                .andExpect(jsonPath("$[0].name").value("Eliana Brooks")).andExpect(jsonPath("$[0].start").value("2026-12-21"))
-                .andExpect(jsonPath("$[0].lastDay").doesNotExist()).andExpect(jsonPath("$[9].name").value("Tomás Silva"));
+        send(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(24))).andExpect(jsonPath("$.total").value(24));
+        send(get("/api/employees/1")).andExpect(jsonPath("$.name").value("Eliana Brooks")).andExpect(jsonPath("$.start").value("2026-12-21")).andExpect(jsonPath("$.lastDay").doesNotExist());
+        send(get("/api/employees/10")).andExpect(jsonPath("$.name").value("Tomás Silva"));
         send(get("/api/leave-requests")).andExpect(jsonPath("$", hasSize(9)));
         send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(3)));
     }
@@ -32,7 +32,7 @@ class ApiTest extends ApiTestBase {
                 .andExpect(jsonPath("$.name").value("Test Person")).andExpect(jsonPath("$.email").value("test.person@example.com"));
         rejected(send(post("/api/employees"), PERSON), "email", "already uses");
         send(delete("/api/employees/4")).andExpect(status().isNoContent());
-        send(get("/api/employees")).andExpect(jsonPath("$", hasSize(24)));
+        send(get("/api/employees")).andExpect(jsonPath("$.total").value(24));
     }
 
     @Test

@@ -8,12 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -34,7 +34,7 @@ abstract class ApiTestBase {
     MockMvc mvc;
 
     /** Whoever the requests come from. Starts as HR. */
-    MockHttpSession session;
+    Cookie session;
 
     @BeforeEach
     void signInAsHr() throws Exception {
@@ -42,8 +42,8 @@ abstract class ApiTestBase {
         choosePassword("first-password");
     }
 
-    MockHttpSession signIn(String email, String password) throws Exception {
-        return (MockHttpSession) trySignIn(email, password).andExpect(status().isOk()).andReturn().getRequest().getSession();
+    Cookie signIn(String email, String password) throws Exception {
+        return trySignIn(email, password).andExpect(status().isOk()).andReturn().getResponse().getCookie("HRM_SESSION");
     }
 
     ResultActions trySignIn(String email, String password) throws Exception {
@@ -52,8 +52,8 @@ abstract class ApiTestBase {
     }
 
     void choosePassword(String current) throws Exception {
-        session = (MockHttpSession) send(put("/api/session/password"), """
-                {"current":"%s","next":"%s"}""".formatted(current, PASSWORD)).andExpect(status().isOk()).andReturn().getRequest().getSession();
+        session = send(put("/api/session/password"), """
+                {"current":"%s","next":"%s"}""".formatted(current, PASSWORD)).andExpect(status().isOk()).andReturn().getResponse().getCookie("HRM_SESSION");
     }
 
     /** HR gives the employee a login. Returns the temporary password. */
@@ -63,7 +63,7 @@ abstract class ApiTestBase {
     }
 
     ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
-        return mvc.perform(request.session(session).with(csrf()));
+        return mvc.perform(request.cookie(session).with(csrf()));
     }
 
     ResultActions send(MockHttpServletRequestBuilder request, String json) throws Exception {

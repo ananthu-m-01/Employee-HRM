@@ -14,31 +14,64 @@ It listens on http://localhost:8081, for this computer only. The first start cre
 
 `mvn test` runs the tests on a temporary in-memory database.
 
+## How the code is arranged
+
+The code follows MVC, in `src/main/java/com/employeehrm`. The React app is the view. A request goes down this list and the answer comes back up:
+
+| Folder | What it does | Look here when |
+| --- | --- | --- |
+| `security` | Sign-in checks, who may use which address, request limits, the audit log | You get a 401, 403, 413 or 429 |
+| `controller` | Matches each web address to a service. No rules here | An address or parameter is wrong |
+| `service` | The rules and calculations, such as leave balances and reports | You get a 400, or a wrong number |
+| `repository` | Everything that reads or writes PostgreSQL | Data is missing, or a query is slow |
+| `model` | One class for each main table | A column changes |
+| `dto` | What is sent to and from the app, with the form checks | A field is missing or refused |
+| `exception` | Turns errors into messages the app can show | An error message is wrong |
+| `config` | What runs once at startup: sample data, the first HR login and the HR team's logins | The first start goes wrong |
+
+For example, requesting leave goes through `LeaveController`, `LeaveService` (which asks `LeaveRules`), then `LeaveRepository`.
+
 ## Logins
 
 - The first start creates one HR login from `local.properties`. You choose your own password when you first sign in, and the one in the file stops working.
 - HR gives employees a login from their profile in the app. It shows a temporary password once, which the employee replaces when they sign in.
-- Five wrong passwords lock an account for 15 minutes. Sessions end after two hours without use, or when the backend restarts.
+- HR logins for `hr_team` only reach the country in their row; the global head has none, and reaches everyone. An employee's country is the last part of their location. To make logins for anyone in the team without one, stop the backend and run `mvn spring-boot:run "-Dspring-boot.run.arguments=--hrm.hr-logins-file=../private/hr-logins.csv"`. Hand out the temporary passwords in that file, then delete it.
+- Logins stop working after the employee's last working day, by the server's date. Cancelling the offboarding or moving the date brings them back.
+- Five wrong passwords lock an account for 15 minutes. Sessions end after two hours without use. They are kept in the database, so restarting the backend signs nobody out and several servers can share them.
 
 ## API
 
-Everything except `/api/session` needs a signed-in user. Employees can only read lists, which hold just their own records, and request or cancel their own leave. Changes must send the `HRM_CSRF` cookie's value in an `X-XSRF-TOKEN` header.
+Everything except `/api/session` needs a signed-in user. Employees only ever see their own records, and request or cancel their own leave. HR for one country gets a 404 for anyone outside it, and a 403 for `/api/hr-team` and changes to holidays. Changes must send the `HRM_CSRF` cookie's value in an `X-XSRF-TOKEN` header.
 
 | Address | Methods |
 | --- | --- |
 | `/api/session` | GET, POST to sign in, DELETE to sign out |
 | `/api/session/password` | PUT |
-| `/api/employees` | GET, POST |
-| `/api/employees/{id}` | PUT, DELETE |
+| `/api/employees` | GET with `q`, `department`, `type`, `sort`, `descending`, `limit`; POST |
+| `/api/employees/summary` | GET |
+| `/api/employees/{id}` | GET, PUT, DELETE |
 | `/api/employees/{id}/login` | GET, POST, DELETE |
 | `/api/leave-requests` | GET, POST |
 | `/api/leave-requests/{id}` | DELETE |
 | `/api/leave-requests/{id}/status` | PUT |
 | `/api/holidays` | GET, POST |
 | `/api/holidays/{id}` | PUT, DELETE |
+| `/api/hr-team` | GET, who runs HR in each country |
+| `/api/calendar?from&to` | GET, counts per day |
+| `/api/calendar/{day}` | GET, the people on that day |
+| `/api/reports/{report}` | GET with `department`, `from`, `to`, `limit` |
+| `/api/reports/{report}/file` | GET, everything as a CSV file |
+| `/actuator/health/readiness` | GET, whether this server can take requests |
 
 Errors come back as `{ "message": "...", "errors": { "field": "..." } }`.
 
+## Staying quick and safe
+
+- Lists are searched, sorted and counted in PostgreSQL, and never send more than 1,000 rows at once.
+- Each address can make 20 sign-in attempts and 600 requests a minute (`hrm.limits.*`). Each server counts separately. Request bodies are limited to 64 KB.
+- Every change and every exported file is recorded in the `audit_log` table, with who did it and when.
+- `scripts/backup.ps1` saves a copy of the database to `backups/` and keeps the newest 14. Run it with `powershell -ExecutionPolicy Bypass -File scripts/backup.ps1`. To restore one, create an empty database and run `pg_restore -d <database> <file>`. The files hold everyone's records, so keep them private, and keep a copy on another computer.
+
 ## Changing the tables
 
-Add a new file such as `V2__add_something.sql` to `src/main/resources/db/migration`. Never edit one that has already run.
+Add a new file such as `V2__add_something.sql` to `src/main/resources/db/migration`. Anything only PostgreSQL understands goes in `src/main/resources/db/vendor/postgresql`; both folders share one run of numbers. Never edit one that has already run.

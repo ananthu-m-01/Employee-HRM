@@ -8,9 +8,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 
 /** Who can sign in, and what each role can see and change. */
 class AccessTest extends ApiTestBase {
@@ -35,7 +36,7 @@ class AccessTest extends ApiTestBase {
 
     @Test
     void changesNeedTheCsrfToken() throws Exception {
-        mvc.perform(delete("/api/holidays/3").session(session)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/holidays/3").cookie(session)).andExpect(status().isForbidden());
         mvc.perform(post("/api/session").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
     }
 
@@ -44,7 +45,10 @@ class AccessTest extends ApiTestBase {
         leave(AISHA, "Sick leave", "2027-02-01", "2027-02-02");
         becomeAisha();
         send(get("/api/session")).andExpect(jsonPath("$.account.role").value("EMPLOYEE")).andExpect(jsonPath("$.account.employeeId").value(AISHA));
-        send(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id").value(AISHA));
+        send(get("/api/employees?q=Tom")).andExpect(status().isOk()).andExpect(jsonPath("$.items", hasSize(1))).andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].id").value(AISHA));
+        for (String path : new String[] {"employees/4", "employees/summary", "calendar?from=2026-12-01&to=2026-12-31", "calendar/2026-12-01?types=start", "reports/pay", "reports/pay/file", "hr-team"}) {
+            send(get("/api/" + path)).andExpect(status().isForbidden());
+        }
         send(get("/api/leave-requests")).andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].employeeId").value(AISHA));
         send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(3)));
     }
@@ -69,7 +73,7 @@ class AccessTest extends ApiTestBase {
         send(delete("/api/leave-requests/1")).andExpect(status().isNotFound());
         leave(AISHA, "Sick leave", "2027-02-01", "2027-02-02").andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("pending"));
         String own = send(get("/api/leave-requests")).andReturn().getResponse().getContentAsString().replaceAll("^\\[\\{\"id\":(\\d+).*", "$1");
-        MockHttpSession aisha = session;
+        Cookie aisha = session;
         session = signIn(HR_EMAIL, PASSWORD);
         send(put("/api/leave-requests/" + own + "/status"), "{\"status\":\"approved\"}").andExpect(status().isOk());
         session = aisha;
@@ -88,21 +92,21 @@ class AccessTest extends ApiTestBase {
         rejected(send(put("/api/session/password"), "{\"current\":\"%s\",\"next\":\"short\"}".formatted(temporary)), "next", "at least 10");
         rejected(send(put("/api/session/password"), "{\"current\":\"%1$s\",\"next\":\"%1$s\"}".formatted(temporary)), "next", "just used");
         choosePassword(temporary);
-        send(get("/api/employees")).andExpect(jsonPath("$", hasSize(24)));
+        send(get("/api/employees")).andExpect(jsonPath("$.items", hasSize(24)));
         trySignIn(AISHA_EMAIL, temporary).andExpect(status().isBadRequest());
     }
 
     @Test
     void newPasswordOrRemovedLoginEndsOpenSessions() throws Exception {
-        MockHttpSession hr = session;
+        Cookie hr = session;
         becomeAisha();
-        MockHttpSession aisha = session;
+        Cookie aisha = session;
         session = hr;
         createLogin(AISHA, "EMPLOYEE");
-        mvc.perform(get("/api/employees").session(aisha)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/employees").cookie(aisha)).andExpect(status().isUnauthorized());
         aisha = signIn(AISHA_EMAIL, createLogin(AISHA, "EMPLOYEE"));
         send(delete("/api/employees/9/login")).andExpect(status().isNoContent());
-        mvc.perform(get("/api/session").session(aisha)).andExpect(jsonPath("$.account").doesNotExist());
+        mvc.perform(get("/api/session").cookie(aisha)).andExpect(jsonPath("$.account").doesNotExist());
         send(get("/api/employees/9/login")).andExpect(jsonPath("$.role").doesNotExist());
     }
 
@@ -114,6 +118,34 @@ class AccessTest extends ApiTestBase {
         rejected(send(delete("/api/employees/9/login")), "role", "own login");
         rejected(send(post("/api/employees/9/login"), "{\"role\":\"EMPLOYEE\"}"), "role", "own login");
         rejected(send(delete("/api/employees/9")), "id", "remove yourself");
+    }
+
+    private void setLastDay(LocalDate day) throws Exception {
+        String leaving = AISHA_DETAILS.formatted(AISHA_EMAIL).replace("\"Active\"", "\"Offboarding\",\"lastDay\":\"" + day + "\"");
+        send(put("/api/employees/9"), leaving).andExpect(status().isOk());
+    }
+
+    @Test
+    void loginEndsAfterTheLastWorkingDay() throws Exception {
+        Cookie hr = session;
+        becomeAisha();
+        Cookie aisha = session;
+        session = hr;
+
+        setLastDay(LocalDate.now());
+        mvc.perform(get("/api/employees").cookie(aisha)).andExpect(status().isOk());
+        trySignIn(AISHA_EMAIL, PASSWORD).andExpect(status().isOk());
+
+        setLastDay(LocalDate.now().minusDays(1));
+        mvc.perform(get("/api/employees").cookie(aisha)).andExpect(status().isUnauthorized());
+        rejected(trySignIn(AISHA_EMAIL, PASSWORD), "email", "after your last working day");
+        rejected(trySignIn(AISHA_EMAIL, "wrong"), "password", "don’t match");
+        send(get("/api/employees/9/login")).andExpect(jsonPath("$.ended").value(true)).andExpect(jsonPath("$.role").value("EMPLOYEE"));
+        rejected(send(post("/api/employees/9/login"), "{\"role\":\"HR\"}"), "role", "has passed");
+        send(get("/api/employees")).andExpect(jsonPath("$.items", hasSize(24)));
+
+        send(put("/api/employees/9"), AISHA_DETAILS.formatted(AISHA_EMAIL)).andExpect(status().isOk());
+        trySignIn(AISHA_EMAIL, PASSWORD).andExpect(status().isOk());
     }
 
     @Test

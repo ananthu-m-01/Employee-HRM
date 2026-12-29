@@ -20,3 +20,9 @@ backend/target/
 backend/local.properties
 .idea/
 *.iml
+
+# Copies of the database: these hold real records
+backups/
+
+# Temporary passwords waiting to be handed out
+private/
