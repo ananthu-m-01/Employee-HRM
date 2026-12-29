@@ -20,14 +20,14 @@ export default function OffboardForm({ employee, onClosed }) {
       focusFirstError(event.currentTarget)
       return
     }
-    save(() => updateEmployee(employee.id, { status: 'Offboarding', lastDay }), `Offboarding started for ${employee.name}`, close)
+    save(() => updateEmployee(employee, { status: 'Offboarding', lastDay }), `Offboarding started for ${employee.name}`, close)
   }
 
   return (
     <Modal title={`Offboard ${employee.name}`} onClosed={onClosed}>
       {(close) => (
         <form noValidate onSubmit={(event) => submit(event, close)}>
-          <Field label="Last working day" error={error} hint="They stay in the employee list, marked as offboarding.">
+          <Field label="Last working day" error={error} hint="They stay in the employee list. If they have a login, it stops working after this day.">
             {(props) => <input type="date" min={earliest} {...props} value={lastDay} onChange={(event) => setLastDay(event.target.value)} />}
           </Field>
           <FormActions save="Start offboarding" failure={failure} editing={editing} onCancel={close} />

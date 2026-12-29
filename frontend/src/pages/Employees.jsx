@@ -3,10 +3,11 @@ import EmployeeForm from '../components/EmployeeForm'
 import EmployeePanel from '../components/EmployeePanel'
 import Icon from '../components/Icon'
 import Person from '../components/Person'
+import ShowMore from '../components/ShowMore'
 import Status from '../components/Status'
 import { contractTypes, departments } from '../data/hrmData'
-import { longDate } from '../lib/format'
-import { useHrm } from '../lib/store'
+import { longDate, number } from '../lib/format'
+import { useLimit, useRemote, useSettled } from '../lib/useRemote'
 
 const columns = [
   { id: 'name', label: 'Employee' },
@@ -28,7 +29,6 @@ function Filter({ label, all, options, value, onChange }) {
 }
 
 export default function Employees() {
-  const { employees } = useHrm()
   const [query, setQuery] = useState('')
   const [department, setDepartment] = useState('')
   const [type, setType] = useState('')
@@ -36,13 +36,12 @@ export default function Employees() {
   const [selected, setSelected] = useState(null)
   const [adding, setAdding] = useState(false)
 
-  const search = query.trim().toLowerCase()
-  const rows = employees
-    .filter((employee) =>
-      (!department || employee.department === department) &&
-      (!type || employee.type === type) &&
-      [employee.name, employee.title, employee.location, employee.lead].some((text) => text.toLowerCase().includes(search)))
-    .sort((a, b) => a[sort.id].localeCompare(b[sort.id]) * (sort.descending ? -1 : 1))
+  const search = useSettled(query.trim())
+  const view = new URLSearchParams({ q: search, department, type, sort: sort.id, descending: sort.descending }).toString()
+  const [limit, showMore] = useLimit(view)
+  const { data, error, loading, path } = useRemote(`employees?${view}&limit=${limit}`, { keep: true })
+  const rows = data?.items ?? []
+  const filtered = /[?&](q|department|type)=[^&]/.test(path) // for the rows on show, while new ones load
 
   function clear() {
     setQuery('')
@@ -54,7 +53,7 @@ export default function Employees() {
     <>
       <header className="page-header">
         <h1>Employees</h1>
-        <p className="muted" role="status">Showing {rows.length} of {employees.length}</p>
+        <p className="muted" role="status">{data && `${number(data.total)} ${filtered ? (data.total === 1 ? 'match' : 'matches') : 'in total'}`}</p>
         <button type="button" className="button button-primary" onClick={() => setAdding(true)}>Add employee</button>
       </header>
       <section className="card">
@@ -66,14 +65,14 @@ export default function Employees() {
         <Filter label="Department" all="All departments" options={departments} value={department} onChange={setDepartment} />
         <Filter label="Contract type" all="All contracts" options={contractTypes} value={type} onChange={setType} />
       </div>
-      {rows.length === 0 ? (
+      {error || !data ? <p className="muted panel-note" role="status">{error ?? 'Loading…'}</p> : rows.length === 0 ? (
         <div className="empty">
           <h2>No employees match</h2>
           <p className="muted">Try a different search or remove a filter.</p>
           <button type="button" className="button" onClick={clear}>Clear filters</button>
         </div>
       ) : (
-        <table className="people">
+        <table className="people" aria-busy={loading}>
           <thead>
             <tr>
               {columns.map((column) => {
@@ -106,6 +105,7 @@ export default function Employees() {
           </tbody>
         </table>
       )}
+      {data && !error && <ShowMore shown={rows.length} total={data.total} onMore={showMore} />}
       </section>
       {selected && <EmployeePanel selected={selected} />}
       {adding && <EmployeeForm onClosed={() => setAdding(false)} />}

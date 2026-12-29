@@ -4,17 +4,19 @@ import { checkLeave, leaveKinds } from '../lib/leaveRules'
 import { focusFirstError } from '../lib/focusFirstError'
 import { addRequest, useHrm } from '../lib/store'
 import { useSave } from '../lib/useSave'
+import EmployeePicker from './EmployeePicker'
 import Field, { Options } from './Field'
 import FormActions from './FormActions'
 import Modal from './Modal'
 
-// `own` is for employees, who can only ask for themselves.
-export default function LeaveForm({ employeeId = '', from = '', own = false, onClosed }) {
-  const { employees, requests, holidays } = useHrm()
-  const [values, setValues] = useState({ employeeId: String(employeeId), kind: 'Annual leave', from, to: '', reason: '' })
+// `employee` is who it's for, when that is already known. `own` is for employees, who can
+// only ask for themselves.
+export default function LeaveForm({ employee: known, from = '', own = false, onClosed }) {
+  const { requests, holidays } = useHrm()
+  const [values, setValues] = useState({ kind: 'Annual leave', from, to: '', reason: '' })
+  const [employee, setEmployee] = useState(known ?? null)
   const [submitted, setSubmitted] = useState(false)
   const { save, failure, editing } = useSave()
-  const employee = employees.find((person) => String(person.id) === values.employeeId)
   const { errors, days, skipped, balances, away } = checkLeave({ ...values, employee }, requests, holidays)
   const complete = employee && values.from && values.to
   // Missing fields wait for submit; a problem with what was entered shows straight away.
@@ -40,12 +42,7 @@ export default function LeaveForm({ employeeId = '', from = '', own = false, onC
           <div className="fields">
             {!own && (
               <Field label="Employee" error={errorFor('employeeId')}>
-                {(props) => (
-                  <select {...props} {...bind('employeeId')}>
-                    <option value="" disabled>Choose</option>
-                    {[...employees].sort((a, b) => a.name.localeCompare(b.name)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                  </select>
-                )}
+                {(props) => (known ? <input {...props} value={known.name} readOnly /> : <EmployeePicker control={props} onPick={setEmployee} />)}
               </Field>
             )}
             <Field label="Type" error={errorFor('kind')} wide={own}>{(props) => <select {...props} {...bind('kind')}><Options items={leaveKinds} /></select>}</Field>

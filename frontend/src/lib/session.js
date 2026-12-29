@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { localDay, TODAY } from '../data/hrmData'
 import { api, onSignedOut } from './api'
 import { clear, load, refresh } from './store'
 import { dismissToast } from './toast'
@@ -15,7 +16,7 @@ function set(next) {
 function enter(account) {
   set({ status: 'signed-in', account })
   // A temporary password has to be replaced before the backend shares anything.
-  if (!account.temporaryPassword) load()
+  if (!account.temporaryPassword) load(account.role === 'HR')
 }
 
 export async function start() {
@@ -40,6 +41,11 @@ onSignedOut(() => {
 // signed in from another tab since, start again as them.
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || state.status !== 'signed-in') return
+  // A new day changes most pages, but never throw away a form someone is filling in.
+  if (localDay() !== TODAY && !document.querySelector('dialog.modal[open]')) {
+    location.reload()
+    return
+  }
   try {
     const { account } = await api('session')
     if (account?.id !== state.account?.id || account?.role !== state.account?.role) location.reload()

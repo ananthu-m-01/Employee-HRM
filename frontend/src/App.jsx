@@ -18,6 +18,7 @@ import SignIn from './pages/SignIn'
 
 const load = {
   employees: () => import('./pages/Employees'),
+  'hr-team': () => import('./pages/HrTeam'),
   attendance: () => import('./pages/Attendance'),
   leave: () => import('./pages/Leave'),
   calendar: () => import('./pages/Calendar'),
@@ -30,6 +31,7 @@ const load = {
 const hrPages = [
   { id: 'overview', label: 'Overview', Page: Overview },
   { id: 'employees', label: 'Employees', Page: lazy(load.employees) },
+  { id: 'hr-team', label: 'HR team', Page: lazy(load['hr-team']), more: true },
   { id: 'attendance', label: 'Attendance', Page: lazy(load.attendance), more: true },
   { id: 'leave', label: 'Leave', Page: lazy(load.leave) },
   { id: 'calendar', label: 'Calendar', Page: lazy(load.calendar) },
@@ -47,24 +49,21 @@ const Backdrop = () => <div className="backdrop" aria-hidden="true"><i /><i /><i
 
 function Workspace({ account }) {
   const isHr = account.role === 'HR'
-  const pages = isHr ? hrPages : employeePages
+  // HR for one country (`account.country`) doesn't cover the whole team.
+  const pages = !isHr ? employeePages : account.country ? hrPages.filter((page) => page.id !== 'hr-team') : hrPages
   const route = useRoute(pages.map((page) => page.id))
-  const { employees, requests } = useHrm()
+  const { summary, requests } = useHrm()
   const { status, message } = useLoading()
   const { Page, label } = pages.find((page) => page.id === route)
   const pending = requests.filter((request) => request.status === 'pending').length
-  const newcomer = employees
-    .filter((employee) => employee.status === 'Onboarding' && employee.start <= TODAY)
-    .sort((a, b) => b.start.localeCompare(a.start))[0]
-
   useEffect(() => {
     document.title = `${label} · Employee HRM`
   }, [label])
 
   const notifications = !isHr ? [] : [
     ...(pending > 0 ? [{ text: `${plural(pending, 'leave request')} to review`, href: '#/leave' }] : []),
-    { text: 'December payroll is ready', href: '#/payroll' },
-    ...(newcomer ? [{ text: `${newcomer.name} started onboarding`, href: '#/employees' }] : []),
+    ...(TODAY.startsWith('2026-12') ? [{ text: 'December payroll is ready', href: '#/payroll' }] : []), // sample payroll ends there
+    ...(summary?.newcomer ? [{ text: `${summary.newcomer} started onboarding`, href: '#/employees' }] : []),
   ]
 
   return (
@@ -79,7 +78,7 @@ function Workspace({ account }) {
         onPreload={(id) => load[id]?.()}
       />
       <main tabIndex={-1}>
-        {status === 'failed' ? <LoadFailed message={message} onRetry={loadData} /> : status === 'loading' ? <Skeleton /> : (
+        {status === 'failed' ? <LoadFailed message={message} onRetry={() => loadData()} /> : status === 'loading' ? <Skeleton /> : (
           <Suspense fallback={<Skeleton />}>
             <Page />
           </Suspense>

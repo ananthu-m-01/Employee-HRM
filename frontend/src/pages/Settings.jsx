@@ -29,7 +29,7 @@ export default function Settings() {
           <dl className="details">
             <div><dt>Name</dt><dd>{account.name}</dd></div>
             <div><dt>Email</dt><dd>{account.email}</dd></div>
-            <div><dt>Access</dt><dd>{account.role === 'HR' ? 'HR' : 'Employee'}</dd></div>
+            <div><dt>Access</dt><dd>{account.role === 'HR' ? `HR, ${account.country ?? 'all countries'}` : 'Employee'}</dd></div>
           </dl>
         </div>
         <div className="setting">

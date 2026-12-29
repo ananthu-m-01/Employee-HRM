@@ -3,7 +3,7 @@ import { useHrm } from '../lib/store'
 
 // What an employee sees about themselves. The backend sends them no one else.
 export default function MyProfile() {
-  const [employee] = useHrm().employees
+  const employee = useHrm().me
   return (
     <>
       <header className="page-header">

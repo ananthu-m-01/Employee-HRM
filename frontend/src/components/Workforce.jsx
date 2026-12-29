@@ -1,7 +1,7 @@
 import { satisfaction } from '../data/hrmData'
 import { number, percent } from '../lib/format'
 
-const share = (count, total) => (count / total) * 100
+const share = (count, total) => (total ? (count / total) * 100 : 0)
 const surveyed = satisfaction.reduce((sum, item) => sum + item.count, 0)
 
 export function SatisfactionCard() {
@@ -20,7 +20,6 @@ export function SatisfactionCard() {
           <div key={item.label}>
             <dt><span className={`key fill-${index === 0 ? 1 : 3}`} />{item.label}</dt>
             <dd>{percent(share(item.count, surveyed))}</dd>
-            <dd className="muted">{number(item.count)} employees</dd>
           </div>
         ))}
       </dl>
@@ -56,7 +55,7 @@ export function WorkingFormatCard({ items, headcount }) {
                 d={`M${90 - RADIUS},92A${RADIUS},${RADIUS} 0 0 1 ${90 + RADIUS},92`}
                 pathLength="100"
                 strokeWidth={STROKE}
-                strokeDasharray={`${arc.size - (index < arcs.length - 1 ? GAP : 0)} 100`}
+                strokeDasharray={`${Math.max(0, arc.size - (index < arcs.length - 1 ? GAP : 0))} 100`}
                 strokeDashoffset={-arc.start}
               />
             ))}
@@ -74,7 +73,7 @@ export function StatusCard({ items, headcount }) {
       <h2>Employee status</h2>
       <p className="total"><span className="muted">Total employees</span> <strong>{number(headcount)}</strong></p>
       <div className="track" aria-hidden="true">
-        {items.map((item, index) => <span key={item.label} className={`hatch fill-${index + 1}`} style={{ flexGrow: item.count }} />)}
+        {items.map((item, index) => item.count > 0 && <span key={item.label} className={`hatch fill-${index + 1}`} style={{ flexGrow: item.count }} />)}
       </div>
       <ul className="status-list">
         {items.map((item, index) => (

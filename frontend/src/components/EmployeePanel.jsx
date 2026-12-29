@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getPersonAttendance } from '../data/attendance'
 import { longDate, plural } from '../lib/format'
 import { updateEmployee, useHrm } from '../lib/store'
+import { useRemote } from '../lib/useRemote'
 import { notify, notifyFailure } from '../lib/toast'
 import Avatar from './Avatar'
 import EmployeeForm from './EmployeeForm'
@@ -33,16 +34,17 @@ const forms = { edit: EmployeeForm, leave: LeaveForm, offboard: OffboardForm, lo
 // `selected` is { id }. The panel stays mounted after closing so it can slide
 // out; passing a new object opens it again.
 export default function EmployeePanel({ selected }) {
-  const { employees, requests, holidays } = useHrm()
+  const { requests, holidays } = useHrm()
   const dialog = useRef(null)
   const [tab, setTab] = useState('profile')
   const [form, setForm] = useState(null)
-  const employee = employees.find((person) => person.id === selected.id)
+  const { data: employee } = useRemote(`employees/${selected.id}`)
+  const loaded = employee?.id
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal()
     dialog.current?.scrollTo(0, 0)
-  }, [selected])
+  }, [selected, loaded])
 
   if (!employee) return null
 
@@ -52,7 +54,7 @@ export default function EmployeePanel({ selected }) {
 
   async function cancelOffboarding() {
     try {
-      const undo = await updateEmployee(employee.id, { status: 'Active', lastDay: undefined })
+      const undo = await updateEmployee(employee, { status: 'Active', lastDay: undefined })
       notify(`Offboarding cancelled for ${employee.name}`, undo)
     } catch (error) {
       notifyFailure(error.message)
@@ -81,7 +83,8 @@ export default function EmployeePanel({ selected }) {
           <View employee={employee} requests={requests} holidays={holidays} />
         </div>
       </dialog>
-      {Form && <Form employee={employee} employeeId={employee.id} onClosed={() => setForm(null)} />}
+      {/* One form may still be fading out when the next opens, so each clears only itself. */}
+      {Form && <Form employee={employee} onClosed={() => setForm((open) => (open === form ? null : open))} />}
     </>
   )
 }

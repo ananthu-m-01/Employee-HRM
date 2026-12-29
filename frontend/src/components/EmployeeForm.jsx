@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { contractTypes, departments, emailFor, leads, TODAY, workingFormats } from '../data/hrmData'
 import { focusFirstError } from '../lib/focusFirstError'
-import { addEmployee, updateEmployee, useHrm } from '../lib/store'
+import { useSession } from '../lib/session'
+import { addEmployee, updateEmployee } from '../lib/store'
 import { useSave } from '../lib/useSave'
 import Field, { Options } from './Field'
 import FormActions from './FormActions'
@@ -12,7 +13,8 @@ const blank = {
   status: 'Onboarding', start: TODAY, salary: '', leaveTaken: 0, birthday: '',
 }
 
-function check(values, others) {
+// Whether the email is already taken is checked by the backend when saving.
+function check(values) {
   const errors = {}
   const required = {
     name: 'Enter their name.', title: 'Enter a job title.', email: 'Enter a work email.', department: 'Choose a department.',
@@ -21,7 +23,6 @@ function check(values, others) {
   for (const [field, message] of Object.entries(required)) if (!String(values[field]).trim()) errors[field] = message
   const email = values.email.trim().toLowerCase()
   if (!errors.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter an email like name@example.com.'
-  if (!errors.email && others.some((other) => other.email.toLowerCase() === email)) errors.email = 'Someone else already uses this email.'
   if (!errors.salary && !(Number(values.salary) > 0)) errors.salary = 'Enter an amount above zero.'
   if (!errors.start && values.lastDay && values.start > values.lastDay) errors.start = 'This is after their last working day.'
   if (values.birthday && values.start && values.birthday >= values.start) errors.birthday = 'This must be before their start date.'
@@ -30,13 +31,13 @@ function check(values, others) {
 
 // Adds someone, or edits them when `employee` is given.
 export default function EmployeeForm({ employee, onClosed }) {
-  const { employees } = useHrm()
-  const [values, setValues] = useState(employee ?? blank)
+  const { country } = useSession().account // set for HR who only cover one
+  const [values, setValues] = useState(employee ? { ...employee, birthday: employee.birthday ?? '' } : blank)
   const [emailEdited, setEmailEdited] = useState(Boolean(employee))
   const [touched, setTouched] = useState({})
   const [submitted, setSubmitted] = useState(false)
   const { save, failure, editing } = useSave()
-  const errors = check(values, employees.filter((other) => other.id !== employee?.id))
+  const errors = check(values)
 
   function change(field, value) {
     setValues((current) => ({
@@ -66,7 +67,7 @@ export default function EmployeeForm({ employee, onClosed }) {
     const saved = { ...values, salary: Number(values.salary) }
     for (const field of ['name', 'title', 'email', 'location']) saved[field] = saved[field].trim()
     save(
-      () => (employee ? updateEmployee(employee.id, saved) : addEmployee(saved)),
+      () => (employee ? updateEmployee(employee, saved) : addEmployee(saved)),
       employee ? `${saved.name}’s details saved` : `${saved.name} added`,
       close,
     )
@@ -80,7 +81,7 @@ export default function EmployeeForm({ employee, onClosed }) {
             <Field label="Full name" error={errorFor('name')}>{(props) => <input {...props} {...bind('name')} autoComplete="off" />}</Field>
             <Field label="Job title" error={errorFor('title')}>{(props) => <input {...props} {...bind('title')} autoComplete="off" />}</Field>
             <Field label="Work email" error={errorFor('email')}>{(props) => <input type="email" {...props} {...bind('email')} autoComplete="off" />}</Field>
-            <Field label="Location" error={errorFor('location')}>{(props) => <input {...props} {...bind('location')} placeholder="City, Country" autoComplete="off" />}</Field>
+            <Field label="Location" error={errorFor('location')} hint={country && `End with “, ${country}”.`}>{(props) => <input {...props} {...bind('location')} placeholder={`City, ${country ?? 'Country'}`} autoComplete="off" />}</Field>
             <Field label="Department" error={errorFor('department')}>
               {(props) => <select {...props} {...bind('department')}><option value="" disabled>Choose</option><Options items={departments} /></select>}
             </Field>

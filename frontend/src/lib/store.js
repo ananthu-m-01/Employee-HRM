@@ -2,32 +2,32 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { api } from './api'
 import { workingDays } from './format'
 
-// Employees, leave requests and holidays, kept in step with the backend.
-const paths = { employees: 'employees', requests: 'leave-requests', holidays: 'holidays' }
+// What most pages need: leave requests, holidays, and either the workforce totals (HR) or
+// your own record (`me`, for employees). Nobody ever loads the whole employee list; pages
+// ask for the part they show with useRemote.
+const paths = { requests: 'leave-requests', holidays: 'holidays' }
 const listeners = new Set()
-const empty = { status: 'loading', employees: [], requests: [], holidays: [] }
+const empty = { status: 'loading', me: null, summary: null, requests: [], holidays: [], revision: 0 }
 let state = empty
 let changes = 0
+let isHr = false
 
 function commit(next) {
   state = { ...state, ...next }
   listeners.forEach((listener) => listener())
 }
 
-// The backend leaves out empty dates; form controls need an empty string.
-const tidy = (list, item) => (list === 'employees' ? { ...item, birthday: item.birthday ?? '' } : item)
-
-// Employees only get their own records from the backend; HR gets everyone's.
 export async function refresh() {
   if (state.status !== 'ready' && state.status !== 'loading') return
   const before = changes
-  const lists = await Promise.all(Object.entries(paths).map(async ([list, path]) => [list, (await api(path)).map((item) => tidy(list, item))]))
+  const [workforce, requests, holidays] = await Promise.all([api(isHr ? 'employees/summary' : 'employees'), api(paths.requests), api(paths.holidays)])
   // Something was saved while this was loading, so it may already be out of date.
   if (before !== changes) return
-  commit({ ...Object.fromEntries(lists), status: 'ready' })
+  commit({ ...(isHr ? { summary: workforce } : { me: workforce.items[0] }), requests, holidays, revision: state.revision + 1, status: 'ready' })
 }
 
-export function load() {
+export function load(hr = isHr) {
+  isHr = hr
   commit({ status: 'loading' })
   return refresh().catch((error) => commit({ status: 'failed', message: error.message }))
 }
@@ -37,6 +37,8 @@ export function clear() {
   commit(empty)
 }
 
+const catchUp = () => { refresh().catch(() => {}) }
+
 // Every change waits for the backend, and returns a function that undoes only that
 // change. When the backend says no, someone else may have changed something: catch up.
 async function send(path, method, body) {
@@ -45,9 +47,25 @@ async function send(path, method, body) {
     changes += 1
     return saved
   } catch (error) {
-    refresh().catch(() => {})
+    catchUp()
     throw error
   }
+}
+
+// Changing an employee can move the totals and the names on leave requests, so those reload.
+async function sendEmployee(path, method, body) {
+  const saved = await send(path, method, body)
+  catchUp()
+  return saved
+}
+export async function addEmployee(employee) {
+  const { id } = await sendEmployee('employees', 'POST', employee)
+  return () => sendEmployee(`employees/${id}`, 'DELETE')
+}
+export async function updateEmployee(employee, changed) {
+  const path = `employees/${employee.id}`
+  await sendEmployee(path, 'PUT', { ...employee, ...changed })
+  return () => sendEmployee(path, 'PUT', employee)
 }
 
 async function remove(list, id) {
@@ -56,25 +74,16 @@ async function remove(list, id) {
 }
 
 async function add(list, item) {
-  const saved = tidy(list, await send(paths[list], 'POST', item))
+  const saved = await send(paths[list], 'POST', item)
   commit({ [list]: [...state[list], saved] })
   return () => remove(list, saved.id)
 }
 
 async function put(list, id, path, body) {
-  const saved = tidy(list, await send(path, 'PUT', body))
+  const saved = await send(path, 'PUT', body)
   commit({ [list]: state[list].map((entry) => (entry.id === id ? saved : entry)) })
 }
 
-async function update(list, id, changed) {
-  const before = state[list].find((entry) => entry.id === id)
-  const path = `${paths[list]}/${id}`
-  await put(list, id, path, { ...before, ...changed })
-  return () => put(list, id, path, before)
-}
-
-export const addEmployee = (employee) => add('employees', employee)
-export const updateEmployee = (id, changed) => update('employees', id, changed)
 export const addRequest = (request) => add('requests', request)
 export const cancelRequest = (id) => remove('requests', id)
 export async function decideRequest(id, status) {
@@ -84,7 +93,12 @@ export async function decideRequest(id, status) {
   return () => decide(before)
 }
 export const addHoliday = (holiday) => add('holidays', holiday)
-export const updateHoliday = (id, changed) => update('holidays', id, changed)
+export async function updateHoliday(id, changed) {
+  const before = state.holidays.find((holiday) => holiday.id === id)
+  const path = `${paths.holidays}/${id}`
+  await put('holidays', id, path, { ...before, ...changed })
+  return () => put('holidays', id, path, before)
+}
 export async function removeHoliday(id) {
   const removed = state.holidays.find((holiday) => holiday.id === id)
   await remove('holidays', id)
@@ -102,17 +116,20 @@ export function useLoading() {
   return { status, message }
 }
 
+// Goes up whenever saved employees may have changed.
+export const useRevision = () => useSyncExternalStore(subscribe, () => state.revision)
+
 export function useHrm() {
-  const { employees, requests, holidays } = useSyncExternalStore(subscribe, () => state)
-  return useMemo(() => {
-    const people = new Map(employees.map((employee) => [employee.id, employee]))
-    return {
-      employees,
-      holidays,
-      // `days` is worked out here, so changing the holidays updates every request.
-      requests: requests
-        .map((request) => ({ ...request, person: people.get(request.employeeId), days: workingDays(request.from, request.to, holidays) }))
-        .filter((request) => request.person),
-    }
-  }, [employees, requests, holidays])
+  const { me, summary, requests, holidays } = useSyncExternalStore(subscribe, () => state)
+  return useMemo(() => ({
+    me,
+    summary,
+    holidays,
+    // `days` is worked out here, so changing the holidays updates every request.
+    requests: requests.map((request) => ({
+      ...request,
+      person: { name: request.name, department: request.department },
+      days: workingDays(request.from, request.to, holidays),
+    })),
+  }), [me, summary, requests, holidays])
 }

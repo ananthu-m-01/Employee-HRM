@@ -35,6 +35,13 @@ export function inYear(iso, year) {
   return leapDay ? `${year}-02-28` : `${year}-${iso.slice(5)}`
 }
 
+// Moves by whole months and keeps the day, or uses the last day of a shorter month.
+export function addMonths(iso, count) {
+  const [year, month, day] = iso.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month + count, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1 + count, Math.min(day, last))).toISOString().slice(0, 10)
+}
+
 // Weekdays between two days, leaving out every holiday given, whatever its country.
 export function workingDays(from, to, holidays = []) {
   const isHoliday = (day) => holidays.some((holiday) => (holiday.yearly ? inYear(holiday.date, day.slice(0, 4)) : holiday.date) === day)

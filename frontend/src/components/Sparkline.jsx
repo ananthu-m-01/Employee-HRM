@@ -6,7 +6,7 @@ const PAD = 4
 
 export default function Sparkline({ values, id }) {
   const min = Math.min(...values)
-  const range = Math.max(...values) - min
+  const range = Math.max(...values) - min || 1 // a flat line when nothing changed
   const path = curvePath(values.map((value, index) => [
     (index / (values.length - 1)) * WIDTH,
     PAD + (1 - (value - min) / range) * (HEIGHT - PAD * 2),

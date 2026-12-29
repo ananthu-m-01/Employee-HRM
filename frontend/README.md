@@ -46,4 +46,4 @@ Employees see only My profile, Leave and Settings.
 
 Employees, leave and holidays come from the backend. `src/lib/store.js` loads and saves them, and Vite passes `/api` on to port 8081.
 
-Attendance, satisfaction and the company-wide totals are still made-up figures in `src/data`.
+Headcount, joiners and leavers are counted from the saved employees, up to today. Attendance, satisfaction, average leave taken and the Payroll page are still made-up figures in `src/data`.

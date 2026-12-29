@@ -1,10 +1,13 @@
-// Sample attendance: one record per working day, 2022 to 24 Dec 2026.
+// Sample attendance: one record per working day, from 2022 to today.
 // Every period is aggregated from these same records, so the views always agree.
 // To use real data, replace `records` with rows shaped { date, onTime, late, absent }.
 
+import { TODAY } from './hrmData'
+
 const DAY = 86_400_000
 const START = Date.UTC(2022, 0, 3)
-const END = Date.UTC(2026, 11, 24)
+const END = Date.parse(TODAY)
+const SPAN = Date.UTC(2026, 11, 24) - START // how long the sample takes to settle
 
 // Seeded, so the sample is identical on every load.
 function createRandom(seed) {
@@ -23,7 +26,7 @@ function buildRecords() {
     const weekday = date.getUTCDay()
     if (weekday === 0 || weekday === 6) continue
 
-    const progress = (time - START) / (END - START)
+    const progress = Math.min(1, (time - START) / SPAN)
     const season = Math.cos((date.getUTCMonth() / 12) * 2 * Math.PI) // peaks in winter
     const staff = Math.round(5200 + progress * 2846)
     const lateRate = 0.122 - progress * 0.03 + season * 0.012 + (weekday === 1 ? 0.018 : 0) + (random() - 0.5) * 0.03

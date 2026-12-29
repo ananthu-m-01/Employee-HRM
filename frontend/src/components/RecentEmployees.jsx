@@ -6,9 +6,8 @@ import Person from './Person'
 import Status from './Status'
 
 export default function RecentEmployees() {
-  const { employees } = useHrm()
+  const { newest } = useHrm().summary
   const [selected, setSelected] = useState(null)
-  const recent = [...employees].sort((a, b) => b.start.localeCompare(a.start)).slice(0, 5)
   return (
     <section className="card">
       <header className="section-header">
@@ -18,7 +17,7 @@ export default function RecentEmployees() {
       <table className="people">
         <thead><tr><th>Employee</th><th>Contract</th><th>Lead</th><th>Started</th><th>Status</th></tr></thead>
         <tbody>
-          {recent.map((employee) => (
+          {newest.map((employee) => (
             <tr key={employee.id}>
               <td><Person employee={employee} onOpen={() => setSelected({ id: employee.id })} /></td>
               <td>{employee.type}</td>

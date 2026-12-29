@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { longDate } from '../lib/format'
 import { useSession } from '../lib/session'
 import { notify } from '../lib/toast'
 import { useSave } from '../lib/useSave'
@@ -9,7 +10,7 @@ import Modal from './Modal'
 
 const roles = [
   { id: 'EMPLOYEE', label: 'Employee: their own profile, pay and leave' },
-  { id: 'HR', label: 'HR: everyone’s records, pay and logins' },
+  { id: 'HR', label: 'HR: everyone’s records in every country, pay and logins' },
 ]
 
 // Shown once, straight after it is made. The backend can't show it again.
@@ -49,6 +50,9 @@ export default function LoginForm({ employee, onClosed }) {
   const { save, failure, editing } = useSave()
   const path = `employees/${employee.id}/login`
   const own = account.employeeId === employee.id
+  // HR for one country can't give out, or take over, access to every country.
+  const allowed = account.country ? roles.filter(({ id }) => id !== 'HR') : roles
+  const beyond = Boolean(account.country) && login?.role === 'HR'
 
   useEffect(() => {
     api(path).then((found) => {
@@ -74,10 +78,22 @@ export default function LoginForm({ employee, onClosed }) {
 
   return (
     <Modal title={`Login for ${employee.name}`} onClosed={onClosed}>
-      {(close) => created ? <TemporaryPassword name={employee.name} created={created} close={close} /> : own || !login ? (
+      {(close) => created ? <TemporaryPassword name={employee.name} created={created} close={close} /> : own || beyond || !login ? (
         <>
-          <p className={problem ? 'field-error' : 'muted'} role="status">{own ? 'This is your own login. You can change your password in Settings.' : problem || 'Checking…'}</p>
+          <p className={problem ? 'field-error' : 'muted'} role="status">{own ? 'This is your own login. You can change your password in Settings.' : beyond ? `${employee.name} has HR access, so only HR for all countries can change their login.` : problem || 'Checking…'}</p>
           <footer className="modal-actions"><button type="button" className="button" onClick={close}>Close</button></footer>
+        </>
+      ) : login.ended ? (
+        <>
+          <p>
+            {employee.name}’s last working day was {longDate(employee.lastDay)}, so {login.role ? 'their login no longer works' : 'they can’t have a login'}.
+            {' '}Their records stay as they are.
+          </p>
+          {failure && <p className="field-error form-failure" role="alert">{failure}</p>}
+          <footer className="modal-actions">
+            {login.role && <button type="button" className="button modal-remove" onClick={() => remove(close)}>Remove login</button>}
+            <button type="button" className="button" onClick={close}>Close</button>
+          </footer>
         </>
       ) : (
         <form onSubmit={create}>
@@ -90,7 +106,7 @@ export default function LoginForm({ employee, onClosed }) {
             <Field label="Access" hint={login.role ? 'A new password signs them out everywhere, and changes their access to this.' : undefined} wide>
               {(props) => (
                 <select {...props} value={role} onChange={(event) => setRole(event.target.value)}>
-                  {roles.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                  {allowed.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                 </select>
               )}
             </Field>

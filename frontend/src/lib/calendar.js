@@ -1,5 +1,5 @@
-import { PAYDAY } from '../data/payroll'
-import { addDays, dateRange, daysBetween, inYear, parseDay, plural } from './format'
+import { paydayIn } from '../data/payroll'
+import { addDays, addMonths, dateRange, daysBetween, inYear, monthName, number, parseDay, plural } from './format'
 
 export const eventKinds = [
   { id: 'holiday', label: 'Holidays' },
@@ -22,16 +22,24 @@ export function monthWeeks(month) {
   return weeks
 }
 
-// Moves by whole months and keeps the day, or uses the last day of a shorter month.
-export function addMonths(iso, count) {
-  const [year, month, day] = iso.split('-').map(Number)
-  const last = new Date(Date.UTC(year, month + count, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month - 1 + count, Math.min(day, last))).toISOString().slice(0, 10)
+// What the backend counts for each day, and how it reads for one person and for several.
+const moments = {
+  start: { kind: 'people', one: (name) => `${name} joins`, many: 'joining' },
+  end: { kind: 'people', one: (name) => `${name} leaves`, many: 'leaving' },
+  birthday: { kind: 'birthday', one: (name) => `${name}’s birthday`, many: 'birthdays' },
+  years: { kind: 'anniversary', one: (name) => `${name}, anniversary`, many: 'anniversaries' },
+}
+export const momentsOf = (kinds) => Object.keys(moments).filter((type) => kinds.includes(moments[type].kind))
+export const momentKind = (type) => moments[type].kind
+export function momentDetail({ type, title, start }, day) {
+  if (type === 'start') return `First day as ${title}`
+  if (type === 'end') return 'Last working day'
+  return type === 'birthday' ? 'Birthday' : `${plural(Number(day.slice(0, 4)) - Number(start.slice(0, 4)), 'year')} at the company`
 }
 
-// Everything between two days: { id, kind, label, title, detail, from, to, pending }, plus
-// the employeeId or holidayId it belongs to.
-export function getEvents({ employees, requests, holidays }, from, to) {
+// Everything between two days: { id, kind, label, title, detail, from, to, pending }, plus the
+// employeeId or holidayId it belongs to, or a `count` of people. `people` is from the backend.
+export function getEvents({ people, requests, holidays }, from, to) {
   const firstYear = Number(from.slice(0, 4))
   const lastYear = Number(to.slice(0, 4))
   const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index)
@@ -49,24 +57,16 @@ export function getEvents({ employees, requests, holidays }, from, to) {
     }
   }
 
-  const single = (employee, kind, type, day, label, detail) =>
-    events.push({ id: `${type}-${employee.id}-${day}`, kind, employeeId: employee.id, from: day, to: day, label, title: employee.name, detail })
-
-  for (const employee of employees) {
-    const firstName = employee.name.split(' ')[0]
-    single(employee, 'people', 'start', employee.start, `${firstName} joins`, `First day as ${employee.title}`)
-    if (employee.lastDay) single(employee, 'people', 'end', employee.lastDay, `${firstName} leaves`, 'Last working day')
-    const startYear = Number(employee.start.slice(0, 4))
-    const worksOn = (day) => day >= employee.start && (!employee.lastDay || day <= employee.lastDay)
-    for (const year of years) {
-      const birthday = employee.birthday && inYear(employee.birthday, year)
-      if (birthday && worksOn(birthday)) single(employee, 'birthday', 'birthday', birthday, `${firstName}’s birthday`, 'Birthday')
-      const day = inYear(employee.start, year)
-      const served = plural(year - startYear, 'year')
-      if (year > startYear && worksOn(day)) single(employee, 'anniversary', 'years', day, `${firstName}, ${served}`, `${served} at the company`)
-    }
+  // One entry a day for each of these, however many people it covers.
+  for (const { day, type, count, name } of people) {
+    const { kind, one, many } = moments[type]
+    events.push({ id: `${type}-${day}`, kind, count, from: day, to: day, title: type, label: count === 1 ? one(name.split(' ')[0]) : `${number(count)} ${many}` })
   }
-  events.push({ id: 'payday', kind: 'payday', from: PAYDAY, to: PAYDAY, label: 'Payday', title: 'Payday', detail: 'December payroll' })
+
+  for (let month = `${from.slice(0, 7)}-01`; month <= to; month = addMonths(month, 1)) {
+    const day = paydayIn(month.slice(0, 7))
+    events.push({ id: `payday-${day}`, kind: 'payday', from: day, to: day, label: 'Payday', title: 'Payday', detail: `${monthName(day)} payroll` })
+  }
 
   return events
     .filter((event) => event.from <= to && event.to >= from)
@@ -98,7 +98,7 @@ export function layoutWeek(week, events, limit) {
       taken[row].fill(true, bar.first, bar.last + 1)
       bars.push({ ...bar, row })
     } else {
-      for (let day = bar.first; day <= bar.last; day += 1) hidden[day] += 1
+      for (let day = bar.first; day <= bar.last; day += 1) hidden[day] += bar.event.count ?? 1
     }
   }
   return { bars, hidden }

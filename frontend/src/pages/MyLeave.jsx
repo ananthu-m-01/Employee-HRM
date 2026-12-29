@@ -5,7 +5,7 @@ import { cancelRequest, useHrm } from '../lib/store'
 import { notify, notifyFailure } from '../lib/toast'
 
 export default function MyLeave() {
-  const { employees: [employee], requests, holidays } = useHrm()
+  const { me: employee, requests, holidays } = useHrm()
   const [requesting, setRequesting] = useState(false)
 
   async function cancel({ id }) {
@@ -26,7 +26,7 @@ export default function MyLeave() {
       <section className="card">
         <Leave employee={employee} requests={requests} holidays={holidays} onCancel={cancel} />
       </section>
-      {requesting && <LeaveForm employeeId={employee.id} own onClosed={() => setRequesting(false)} />}
+      {requesting && <LeaveForm employee={employee} own onClosed={() => setRequesting(false)} />}
     </>
   )
 }

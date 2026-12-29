@@ -1,7 +1,7 @@
 import { TODAY } from '../data/hrmData'
 import { addDays, dateRange, daysBetween, isWeekend, parseDay, shortDate, weekdayLetter } from '../lib/format'
 
-const START = '2026-12-21'
+const START = addDays(TODAY, -((parseDay(TODAY).getUTCDay() + 6) % 7)) // this week's Monday
 const DAYS = 28
 const days = Array.from({ length: DAYS }, (_, index) => addDays(START, index))
 const END = days.at(-1)

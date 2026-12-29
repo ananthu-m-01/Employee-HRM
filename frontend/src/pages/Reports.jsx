@@ -1,35 +1,49 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Options } from '../components/Field'
 import Icon from '../components/Icon'
+import ShowMore from '../components/ShowMore'
 import Status from '../components/Status'
 import { departments, TODAY } from '../data/hrmData'
-import { reportFile, reportPeriods, reports, runReport } from '../data/reports'
-import { downloadCsv } from '../lib/csv'
-import { longDate, money, number, plural } from '../lib/format'
-import { useHrm } from '../lib/store'
-import { notify } from '../lib/toast'
+import { reportPeriods, reports } from '../data/reports'
+import { download } from '../lib/api'
+import { longDate, money, number, percent, plural } from '../lib/format'
+import { notify, notifyFailure } from '../lib/toast'
+import { useLimit, useRemote } from '../lib/useRemote'
 
 const show = {
   date: longDate,
   money,
   number,
+  decimal: (value) => value.toFixed(1),
+  percent: (value) => percent(value, 1),
+  days: (value) => plural(value, 'day'),
   status: (value) => <Status>{value}</Status>,
 }
 const isNumber = (column) => column.type === 'number' || column.type === 'money'
 
 export default function Reports() {
-  const data = useHrm()
   const [reportId, setReportId] = useState(reports[0].id)
   const [department, setDepartment] = useState('')
   const [period, setPeriod] = useState('all')
+  const [saving, setSaving] = useState(false)
   const report = reports.find((item) => item.id === reportId)
-  const { rows, figures, breakdown } = useMemo(() => runReport(report, data, { department, period }), [report, data, department, period])
-  const highest = Math.max(1, ...breakdown.map((item) => item.value))
+  const { from, to } = reportPeriods.find((item) => item.id === (report.dated ? period : 'all'))
+  const filters = new URLSearchParams({ department, ...(from && { from, to }) }).toString()
+  const [limit, showMore] = useLimit(`${reportId}?${filters}`)
+  const { data, error, loading } = useRemote(`reports/${reportId}?${filters}&limit=${limit}`, { keep: true })
+  const highest = Math.max(1, ...(data?.breakdown.map((item) => item.value) ?? []))
 
-  function save() {
+  async function save() {
+    if (saving) return
+    setSaving(true)
     const name = [report.label, department, TODAY].filter(Boolean).join(' ').toLowerCase().replaceAll(' ', '-')
-    downloadCsv(`${name}.csv`, reportFile(report, rows))
-    notify(`${report.label} exported, ${plural(rows.length, 'row')}`)
+    try {
+      await download(`reports/${reportId}/file?${filters}`, `${name}.csv`)
+      notify(`${report.label} exported, ${plural(data.total, 'row')}`)
+    } catch (problem) {
+      notifyFailure(problem.message)
+    }
+    setSaving(false)
   }
 
   return (
@@ -57,25 +71,25 @@ export default function Reports() {
                 <option value="">All departments</option>
                 <Options items={departments} />
               </select>
-              <button type="button" className="button button-primary" disabled={rows.length === 0} onClick={save}>Export CSV</button>
+              <button type="button" className="button button-primary" disabled={saving || !data?.total} onClick={save}>{saving ? 'Preparing…' : 'Export CSV'}</button>
             </div>
           </header>
-          {rows.length === 0 ? (
+          {error || !data ? <p className="muted panel-note" role="status">{error ?? 'Loading…'}</p> : data.total === 0 ? (
             <div className="empty">
               <h2>Nothing to report</h2>
               <p className="muted">Nothing matches these filters.</p>
               <button type="button" className="button" onClick={() => { setDepartment(''); setPeriod('all') }}>Clear filters</button>
             </div>
           ) : (
-            <div className="scroller report-table" tabIndex={0} role="region" aria-label={`${report.label} preview`}>
+            <div className="scroller report-table" aria-busy={loading} tabIndex={0} role="region" aria-label={`${report.label} preview`}>
               <table>
-                <thead><tr>{report.columns.map((column) => <th key={column.id} className={isNumber(column) ? 'numeric' : undefined}>{column.label}</th>)}</tr></thead>
+                <thead><tr>{data.columns.map((column) => <th key={column.id} className={isNumber(column) ? 'numeric' : undefined}>{column.label}</th>)}</tr></thead>
                 <tbody>
-                  {rows.map((row) => (
+                  {data.rows.map((row) => (
                     <tr key={row.id}>
-                      {report.columns.map((column) => {
+                      {data.columns.map((column) => {
                         const value = row[column.id]
-                        const empty = value === undefined || value === ''
+                        const empty = value === undefined || value === null || value === ''
                         return <td key={column.id} className={isNumber(column) ? 'numeric' : undefined}>{empty ? '–' : (show[column.type]?.(value) ?? value)}</td>
                       })}
                     </tr>
@@ -84,20 +98,21 @@ export default function Reports() {
               </table>
             </div>
           )}
+          {data && !error && <ShowMore shown={data.rows.length} total={data.total} onMore={showMore} />}
         </section>
         <section className="card report-summary">
           <h2>Summary</h2>
           <dl className="details" role="status">
-            {figures.map(([label, value]) => <div key={label}><dt>{label}</dt><dd><strong>{value}</strong></dd></div>)}
+            {data?.figures.map(({ label, value, type }) => <div key={label}><dt>{label}</dt><dd><strong>{show[type](value)}</strong></dd></div>)}
           </dl>
-          {breakdown.length > 0 && (
+          {data?.breakdown.length > 0 && (
             <>
-              <h3>{report.measure.label}</h3>
+              <h3>{data.measure.label}</h3>
               <ul className="bars" key={reportId}>
-                {breakdown.map((item) => (
+                {data.breakdown.map((item) => (
                   <li key={item.name}>
                     <span>{item.name}</span>
-                    <strong>{report.measure.format(item.value)}</strong>
+                    <strong>{show[data.measure.type](item.value)}</strong>
                     <span className="bar-track"><span className="fill-1" style={{ width: `${(item.value / highest) * 100}%` }} /></span>
                   </li>
                 ))}

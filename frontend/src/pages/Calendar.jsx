@@ -4,17 +4,21 @@ import EmployeePanel from '../components/EmployeePanel'
 import HolidayForm from '../components/HolidayForm'
 import Icon from '../components/Icon'
 import LeaveForm from '../components/LeaveForm'
+import ShowMore from '../components/ShowMore'
 import Status from '../components/Status'
 import { TODAY } from '../data/hrmData'
-import { addMonths, eventKinds, getEvents, layoutWeek, monthWeeks } from '../lib/calendar'
-import { addDays, isWeekend, longDate, monthName, parseDay, plural, weekdayName } from '../lib/format'
+import { eventKinds, getEvents, layoutWeek, momentDetail, momentKind, momentsOf, monthWeeks } from '../lib/calendar'
+import { addDays, addMonths, isWeekend, longDate, monthName, parseDay, plural, weekdayName } from '../lib/format'
+import { useSession } from '../lib/session'
 import { useHrm } from '../lib/store'
+import { useLimit, useRemote } from '../lib/useRemote'
 
 const ROWS = 3 // events shown per day before "+2"
 const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 export default function Calendar() {
-  const data = useHrm()
+  const { requests, holidays: savedHolidays } = useHrm()
+  const limited = Boolean(useSession().account.country) // holidays are for HR who cover every country
   const [day, setDay] = useState(TODAY) // the month on show is the one this day is in
   const [hidden, setHidden] = useState([])
   const [selected, setSelected] = useState(null)
@@ -24,13 +28,24 @@ export default function Calendar() {
 
   const month = day.slice(0, 7)
   const weeks = useMemo(() => monthWeeks(month), [month])
+  const { data: people = [], error } = useRemote(`calendar?from=${weeks[0][0]}&to=${weeks.at(-1)[6]}`)
   const events = useMemo(
-    () => getEvents(data, weeks[0][0], weeks.at(-1)[6]).filter((event) => !hidden.includes(event.kind)),
-    [data, weeks, hidden],
+    () => getEvents({ people, requests, holidays: savedHolidays }, weeks[0][0], weeks.at(-1)[6]).filter((event) => !hidden.includes(event.kind)),
+    [people, requests, savedHolidays, weeks, hidden],
   )
   const onDay = (iso) => events.filter((event) => event.from <= iso && event.to >= iso)
-  const agenda = onDay(day)
+  const count = (list) => list.reduce((sum, event) => sum + (event.count ?? 1), 0)
+  const agenda = onDay(day).filter((event) => !event.count)
   const holidays = events.filter((event) => event.kind === 'holiday')
+  // The people on the chosen day, by name.
+  const peopleCount = count(onDay(day)) - agenda.length
+  const types = momentsOf(eventKinds.map((kind) => kind.id).filter((kind) => !hidden.includes(kind))).join(',')
+  const [limit, showMore] = useLimit(`${day} ${types}`)
+  const list = useRemote(peopleCount > 0 ? `calendar/${day}?types=${types}&limit=${limit}` : null, { keep: true })
+  const named = list.path?.startsWith(`calendar/${day}?`) ? list.data ?? [] : [] // never another day's
+  const entries = [...agenda, ...(peopleCount > 0 ? named : []).map((entry) => ({
+    id: `${entry.type}-${entry.employeeId}`, kind: momentKind(entry.type), employeeId: entry.employeeId, title: entry.name, detail: momentDetail(entry, day),
+  }))]
 
   function handleKey(event) {
     const next = event.key in steps ? addDays(day, steps[event.key])
@@ -85,7 +100,7 @@ export default function Calendar() {
                       tabIndex={iso === day ? 0 : -1}
                       aria-pressed={iso === day}
                       aria-current={iso === TODAY ? 'date' : undefined}
-                      aria-label={`${longDate(iso)}, ${off ? `${off.title}, ` : ''}${plural(onDay(iso).length, 'event')}`}
+                      aria-label={`${longDate(iso)}, ${off ? `${off.title}, ` : ''}${plural(count(onDay(iso)), 'event')}`}
                       onClick={() => setDay(iso)}
                     >
                       <span className="day-number">{parseDay(iso).getUTCDate()}</span>
@@ -112,27 +127,30 @@ export default function Calendar() {
           <header className="section-header agenda-header">
             <div>
               <h2 id="agenda-title">{longDate(day)}</h2>
-              <p className="muted" role="status">{agenda.length === 0 ? 'Nothing planned' : plural(agenda.length, 'event')}</p>
+              <p className="muted" role="status">{error ?? (agenda.length + peopleCount === 0 ? 'Nothing planned' : plural(agenda.length + peopleCount, 'event'))}</p>
             </div>
-            <button type="button" className="button" onClick={() => setHoliday({})}>Add holiday</button>
+            {!limited && <button type="button" className="button" onClick={() => setHoliday({})}>Add holiday</button>}
           </header>
           <ul className="agenda">
-            {agenda.map((event) => {
+            {entries.map((event) => {
               const open = event.employeeId
                 ? () => setSelected({ id: event.employeeId })
-                : event.holidayId && (() => setHoliday({ edit: data.holidays.find((item) => item.id === event.holidayId) }))
+                : event.holidayId && !limited && (() => setHoliday({ edit: savedHolidays.find((item) => item.id === event.holidayId) }))
               const text = <><span className="agenda-title">{event.title}</span><span className="muted">{event.detail}</span></>
               return (
                 <li key={event.id}>
                   <span className={`key event-${event.kind}${event.pending ? ' event-pending' : ''}`} />
                   {open
                     ? <button type="button" className="agenda-item" onClick={open}>{text}</button>
-                    : <a className="agenda-item" href="#/payroll">{text}</a>}
+                    : event.holidayId
+                      ? <span className="agenda-item">{text}</span>
+                      : <a className="agenda-item" href="#/payroll">{text}</a>}
                   {event.pending && <Status>Pending</Status>}
                 </li>
               )
             })}
           </ul>
+          {named.length > 0 && <ShowMore shown={named.length} total={peopleCount} onMore={showMore} />}
         </section>
       </div>
       {selected && <EmployeePanel selected={selected} />}
