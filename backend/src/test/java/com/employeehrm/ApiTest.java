@@ -1,6 +1,5 @@
 package com.employeehrm;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,51 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.annotation.Transactional;
 
-/** Runs against the sample company in an in-memory database. Each test is rolled back. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Transactional
-class ApiTest {
+class ApiTest extends ApiTestBase {
     private static final String PERSON = """
             {"name":" Test Person ","email":"Test.Person@Example.com","title":"Analyst","department":"Finance","lead":"Helena","location":"Kochi, India",
              "type":"Probation","format":"Office","status":"Onboarding","start":"2026-12-24","salary":4000.5,"leaveTaken":0}""";
-    private static final int AISHA = 9;
     private static final int ETHAN = 20;
-
-    @Autowired
-    private MockMvc mvc;
-
-    private ResultActions send(MockHttpServletRequestBuilder request, String json) throws Exception {
-        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(json));
-    }
-
-    private ResultActions leave(int employee, String kind, String from, String to) throws Exception {
-        return send(post("/api/leave-requests"), """
-                {"employeeId":%d,"kind":"%s","from":"%s","to":"%s","status":"approved"}""".formatted(employee, kind, from, to));
-    }
-
-    private void rejected(ResultActions result, String field, String message) throws Exception {
-        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors." + field, containsString(message)));
-    }
 
     @Test
     void startsWithTheSampleCompany() throws Exception {
-        mvc.perform(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(24)))
+        send(get("/api/employees")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(24)))
                 .andExpect(jsonPath("$[0].name").value("Eliana Brooks")).andExpect(jsonPath("$[0].start").value("2026-12-21"))
                 .andExpect(jsonPath("$[0].lastDay").doesNotExist()).andExpect(jsonPath("$[9].name").value("Tomás Silva"));
-        mvc.perform(get("/api/leave-requests")).andExpect(jsonPath("$", hasSize(9)));
-        mvc.perform(get("/api/holidays")).andExpect(jsonPath("$", hasSize(3)));
+        send(get("/api/leave-requests")).andExpect(jsonPath("$", hasSize(9)));
+        send(get("/api/holidays")).andExpect(jsonPath("$", hasSize(3)));
     }
 
     @Test
@@ -63,8 +31,8 @@ class ApiTest {
                 .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.greaterThan(24)))
                 .andExpect(jsonPath("$.name").value("Test Person")).andExpect(jsonPath("$.email").value("test.person@example.com"));
         rejected(send(post("/api/employees"), PERSON), "email", "already uses");
-        mvc.perform(delete("/api/employees/4")).andExpect(status().isNoContent());
-        mvc.perform(get("/api/employees")).andExpect(jsonPath("$", hasSize(24)));
+        send(delete("/api/employees/4")).andExpect(status().isNoContent());
+        send(get("/api/employees")).andExpect(jsonPath("$", hasSize(24)));
     }
 
     @Test
@@ -130,7 +98,7 @@ class ApiTest {
                 {"name":"christmas day","date":"2026-12-25","yearly":true,"country":""}""";
         rejected(send(post("/api/holidays"), christmas), "name", "already on that date");
         send(put("/api/holidays/3"), christmas).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("christmas day"));
-        mvc.perform(delete("/api/holidays/3")).andExpect(status().isNoContent());
-        mvc.perform(delete("/api/holidays/3")).andExpect(status().isNotFound());
+        send(delete("/api/holidays/3")).andExpect(status().isNoContent());
+        send(delete("/api/holidays/3")).andExpect(status().isNotFound());
     }
 }

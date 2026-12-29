@@ -12,6 +12,7 @@ import java.time.LocalDate;
 @Table(name = "leave_requests")
 class LeaveRequest {
     static final String ANNUAL = "Annual leave";
+    static final String PENDING = "pending";
     static final String DECLINED = "declined";
 
     @Id
@@ -34,7 +35,7 @@ class LeaveRequest {
         kind = data.kind();
         from = data.from();
         to = data.to();
-        status = "pending";
+        status = PENDING;
         reason = data.reason() == null ? "" : data.reason().trim();
     }
 

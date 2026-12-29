@@ -1,5 +1,6 @@
 package com.employeehrm.leave;
 
+import com.employeehrm.account.SignedIn;
 import com.employeehrm.common.InvalidRequestException;
 import com.employeehrm.common.NotFoundException;
 import com.employeehrm.employee.Employee;
@@ -8,6 +9,7 @@ import com.employeehrm.holiday.HolidayRepository;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,15 +35,18 @@ class LeaveController {
         this.holidays = holidays;
     }
 
+    /** Employees only get their own. */
     @GetMapping
     @Transactional(readOnly = true)
-    List<LeaveDto> all() {
-        return requests.findAllByOrderById().stream().map(LeaveRequest::toDto).toList();
+    List<LeaveDto> all(@AuthenticationPrincipal SignedIn signedIn) {
+        List<LeaveRequest> visible = signedIn.isHr() ? requests.findAllByOrderById() : requests.findByEmployeeIdOrderById(signedIn.employeeId());
+        return visible.stream().map(LeaveRequest::toDto).toList();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    LeaveDto add(@Valid @RequestBody LeaveDto data) {
+    LeaveDto add(@Valid @RequestBody LeaveDto data, @AuthenticationPrincipal SignedIn signedIn) {
+        if (!signedIn.mayActFor(data.employeeId())) throw new InvalidRequestException("employeeId", "You can only request your own leave.");
         LeaveRequest request = new LeaveRequest(data);
         check(request);
         return requests.saveAndFlush(request).toDto();
@@ -56,10 +61,14 @@ class LeaveController {
         return requests.saveAndFlush(request).toDto();
     }
 
+    /** Employees can take back their own request until HR has decided. */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable Long id) {
-        requests.delete(find(id));
+    void delete(@PathVariable Long id, @AuthenticationPrincipal SignedIn signedIn) {
+        LeaveRequest request = find(id);
+        if (!signedIn.mayActFor(request.employeeId)) throw new NotFoundException("This leave request");
+        if (!signedIn.isHr() && !LeaveRequest.PENDING.equals(request.status)) throw new InvalidRequestException("status", "HR has already decided on this request. Ask them to change it.");
+        requests.delete(request);
     }
 
     private LeaveRequest find(Long id) {

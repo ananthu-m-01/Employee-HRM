@@ -1,3 +1,8 @@
 # Copy to local.properties and fill in your own PostgreSQL login.
 spring.datasource.username=postgres
 spring.datasource.password=
+
+# The first HR login. Used once, while nobody in HR can sign in; you choose your own password then.
+hrm.first-hr.name=Joseph John
+hrm.first-hr.email=joseph@example.com
+hrm.first-hr.password=
