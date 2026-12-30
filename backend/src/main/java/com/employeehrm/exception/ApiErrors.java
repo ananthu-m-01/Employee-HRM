@@ -61,6 +61,12 @@ class ApiErrors {
         return new ApiError("Some details aren’t in the right format.", Map.of());
     }
 
+    @ExceptionHandler
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    ApiError unavailable(UnavailableException exception) {
+        return new ApiError(exception.getMessage(), Map.of());
+    }
+
     /** The database is down, or took too long. */
     @ExceptionHandler({TransactionException.class, DataAccessResourceFailureException.class, QueryTimeoutException.class})
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)

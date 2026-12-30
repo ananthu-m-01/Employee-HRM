@@ -4,15 +4,16 @@ import Icon from './Icon'
 
 export default function Sidebar({ account, pages, route, counts, onPreload }) {
   const popover = useRef(null)
+  const role = account.role !== 'HR' ? 'Employee' : `HR, ${account.country ?? 'all countries'}`
   const extra = pages.filter((page) => page.more)
   const inMore = extra.some((page) => page.id === route)
   return (
     <div className="sidebar">
-      <div className="profile">
+      <div className="profile" title={account.email}>
         <span className="profile-photo"><Avatar name={account.name} large /></span>
         <div>
           <p className="profile-name">Hello, {account.name.split(' ')[0]}</p>
-          <p className="muted">{account.email}</p>
+          <p className="muted">{role}</p>
         </div>
       </div>
       <nav className="nav" aria-label="Main">

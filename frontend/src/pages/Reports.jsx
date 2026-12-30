@@ -1,25 +1,15 @@
 import { useState } from 'react'
+import DataTable from '../components/DataTable'
 import { Options } from '../components/Field'
 import Icon from '../components/Icon'
 import ShowMore from '../components/ShowMore'
-import Status from '../components/Status'
 import { departments, TODAY } from '../data/hrmData'
 import { reportPeriods, reports } from '../data/reports'
 import { download } from '../lib/api'
-import { longDate, money, number, percent, plural } from '../lib/format'
+import { plural } from '../lib/format'
+import { show } from '../lib/show'
 import { notify, notifyFailure } from '../lib/toast'
 import { useLimit, useRemote } from '../lib/useRemote'
-
-const show = {
-  date: longDate,
-  money,
-  number,
-  decimal: (value) => value.toFixed(1),
-  percent: (value) => percent(value, 1),
-  days: (value) => plural(value, 'day'),
-  status: (value) => <Status>{value}</Status>,
-}
-const isNumber = (column) => column.type === 'number' || column.type === 'money'
 
 export default function Reports() {
   const [reportId, setReportId] = useState(reports[0].id)
@@ -81,22 +71,7 @@ export default function Reports() {
               <button type="button" className="button" onClick={() => { setDepartment(''); setPeriod('all') }}>Clear filters</button>
             </div>
           ) : (
-            <div className="scroller report-table" aria-busy={loading} tabIndex={0} role="region" aria-label={`${report.label} preview`}>
-              <table>
-                <thead><tr>{data.columns.map((column) => <th key={column.id} className={isNumber(column) ? 'numeric' : undefined}>{column.label}</th>)}</tr></thead>
-                <tbody>
-                  {data.rows.map((row) => (
-                    <tr key={row.id}>
-                      {data.columns.map((column) => {
-                        const value = row[column.id]
-                        const empty = value === undefined || value === null || value === ''
-                        return <td key={column.id} className={isNumber(column) ? 'numeric' : undefined}>{empty ? '–' : (show[column.type]?.(value) ?? value)}</td>
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable label={`${report.label} preview`} columns={data.columns} rows={data.rows} busy={loading} />
           )}
           {data && !error && <ShowMore shown={data.rows.length} total={data.total} onMore={showMore} />}
         </section>

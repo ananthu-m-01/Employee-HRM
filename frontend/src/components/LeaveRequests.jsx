@@ -20,7 +20,8 @@ export default function LeaveRequests() {
     try {
       const undo = await decideRequest(id, status)
       notify(`${person.name}’s leave ${status}`, undo)
-      list.current?.focus() // the button that had focus has gone
+      const next = list.current ?? document.querySelector('main') // the button that had focus has gone
+      next.focus()
     } catch (error) {
       notifyFailure(error.message)
     }

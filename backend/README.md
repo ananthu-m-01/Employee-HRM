@@ -44,6 +44,19 @@ For example, requesting leave goes through `LeaveController`, `LeaveService` (wh
 
 The `leaves` table holds the most of each kind one person can take in a year. Paternity leave is only for men and maternity leave only for women, by the `gender` on their record. Maternity leave counts every day, so 182 is 26 weeks; the others count working days. Comp off starts at zero, and HR sets it for each person and year (`comp_off`). Unpaid leave has no limit. Nobody can approve their own leave or set their own comp off, and HR for one country can't do either for other people in HR, so the leads' requests go to HR for all countries.
 
+## Questions in plain English
+
+HR can ask things like "Who in India has more than 10 leave days left?" on the Ask page.
+
+1. `ClaudeReader` sends Claude the question, today's date and the names of the countries and departments. No employee's record is ever sent, though a name typed in a question is.
+2. Claude sends back a `QuestionPlan`: which of the fields in `Field` to look at, and with what values. It never writes SQL.
+3. `QuestionQuery` checks the plan and writes the `SELECT`. HR for one country is always held to that country here, whatever the plan says.
+4. `QuestionRepository` runs it in a read-only transaction, and the app shows the rows and the query.
+
+Leave left comes from the `leave_left` view, which follows the same rules as `LeaveRules`. Change both together.
+
+It needs a Claude API key from https://platform.claude.com: put it in `local.properties` as `hrm.ai.key`, or set `ANTHROPIC_API_KEY`, or run `ant auth login` (ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). Each question costs a little, so one person can ask 10 a minute (`hrm.limits.questions`). Without a key everything else works, and the Ask page says it isn't set up.
+
 ## API
 
 Everything except `/api/session` needs a signed-in user. Employees only ever see their own records, and request or cancel their own leave. HR for one country gets a 404 for anyone outside it, and a 403 for `/api/hr-team` and changes to holidays. Changes must send the `HRM_CSRF` cookie's value in an `X-XSRF-TOKEN` header.
@@ -71,6 +84,7 @@ Everything except `/api/session` needs a signed-in user. Employees only ever see
 | `/api/calendar/{day}` | GET, the people on that day |
 | `/api/reports/{report}` | GET with `department`, `from`, `to`, `limit` |
 | `/api/reports/{report}/file` | GET, everything as a CSV file |
+| `/api/questions` | POST `{ "question": "..." }`, HR only. The answer from the records, with the query used |
 | `/actuator/health/readiness` | GET, whether this server can take requests |
 
 Errors come back as `{ "message": "...", "errors": { "field": "..." } }`.

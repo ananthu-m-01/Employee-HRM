@@ -26,6 +26,7 @@ const load = {
   calendar: () => import('./pages/Calendar'),
   payroll: () => import('./pages/Payroll'),
   reports: () => import('./pages/Reports'),
+  ask: () => import('./pages/Ask'),
   settings: () => import('./pages/Settings'),
 }
 
@@ -39,6 +40,7 @@ const hrPages = [
   { id: 'calendar', label: 'Calendar', Page: lazy(load.calendar) },
   { id: 'payroll', label: 'Payroll', Page: lazy(load.payroll), more: true },
   { id: 'reports', label: 'Reports', Page: lazy(load.reports), more: true },
+  { id: 'ask', label: 'Ask', Page: lazy(load.ask), more: true },
   { id: 'settings', label: 'Settings', Page: lazy(load.settings) },
 ]
 const employeePages = [

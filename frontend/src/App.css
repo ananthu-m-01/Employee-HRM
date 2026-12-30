@@ -85,15 +85,15 @@ main:focus { outline: none; }
 .nowrap { white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Backdrop: a soft mesh plus three crisp shapes, so the glass has something to blur. */
+/* Backdrop: a soft mesh plus three glows that fade out, so no edge cuts across the page. */
 .backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--mesh); }
-.backdrop i { position: absolute; border-radius: 50%; }
-.backdrop i:nth-child(1) { top: -9rem; right: 14%; width: 26rem; height: 26rem; background: var(--orb-1); }
-.backdrop i:nth-child(2) { right: -8rem; bottom: 4%; width: 30rem; height: 30rem; background: var(--orb-2); }
-.backdrop i:nth-child(3) { bottom: -10rem; left: 26%; width: 24rem; height: 24rem; background: var(--orb-3); }
+.backdrop i { position: absolute; border-radius: 50%; mask: radial-gradient(closest-side, #000 15%, transparent); }
+.backdrop i:nth-child(1) { top: -18rem; right: 8%; width: 44rem; height: 44rem; background: var(--orb-1); }
+.backdrop i:nth-child(2) { right: -16rem; bottom: -8rem; width: 48rem; height: 48rem; background: var(--orb-2); }
+.backdrop i:nth-child(3) { bottom: -20rem; left: 18%; width: 42rem; height: 42rem; background: var(--orb-3); }
 
 /* The window frame. It has no blur of its own, or the cards inside could not blur the backdrop. */
-.app { position: relative; display: grid; grid-template: 4.5rem minmax(0, 1fr) / 15rem minmax(0, 1fr); height: calc(100dvh - 2rem); margin: 1rem; border-radius: 32px; background: var(--frame); box-shadow: var(--shadow-float); }
+.app { position: relative; display: grid; grid-template: 4.5rem minmax(0, 1fr) / 16rem minmax(0, 1fr); height: calc(100dvh - 2rem); margin: 1rem; border-radius: 32px; background: var(--frame); box-shadow: var(--shadow-float); }
 .app::after, .card::before { content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: linear-gradient(150deg, var(--rim), var(--rim-low) 38%, var(--rim-low) 65%, var(--rim)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
 main { container: main / inline-size; display: grid; align-content: start; gap: 1rem; min-width: 0; padding: 0.25rem 1.25rem 1.25rem 0.25rem; overflow: hidden auto; border-radius: 0 0 32px 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 main > * { min-width: 0; }
@@ -105,11 +105,14 @@ main > * { min-width: 0; }
 .icon-button.mobile-only { display: none; }
 .badge { position: absolute; top: 0.5rem; right: 0.5625rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--c3); }
 
-.sidebar { display: flex; flex-direction: column; gap: 1.75rem; min-height: 0; padding: 1rem 1rem 1.25rem; overflow-y: auto; }
-.profile { padding: 0 0.75rem; }
-.profile-photo { position: relative; display: inline-block; margin-bottom: 0.75rem; }
-.profile-photo::after { content: ''; position: absolute; top: 0.125rem; right: 0.125rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: #22b573; box-shadow: 0 0 0 2.5px #fff; }
-.profile-name { font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.02em; }
+.sidebar { display: flex; flex-direction: column; gap: 1.25rem; min-height: 0; padding: 0.25rem 1rem 1rem; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.profile { display: flex; align-items: center; gap: 0.75rem; padding: 0 0.75rem; }
+.profile > div { min-width: 0; }
+.profile p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile .avatar { width: 2.75rem; height: 2.75rem; font-size: 0.9375rem; }
+.profile-photo { position: relative; flex: none; }
+.profile-photo::after { content: ''; position: absolute; top: 0; right: 0; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: #22b573; box-shadow: 0 0 0 2.5px #fff; }
+.profile-name { font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; }
 .nav { display: flex; flex: 1; flex-direction: column; gap: 0.25rem; }
 .nav-item { position: relative; display: flex; align-items: center; gap: 0.75rem; height: 2.75rem; flex: none; padding: 0 0.875rem; border-radius: 14px; color: var(--ink-2); font-weight: 550; transition: color 160ms, background 160ms; }
 .nav-item > :not(.nav-active) { position: relative; }
@@ -410,6 +413,17 @@ option { background: var(--float); color: var(--ink); }
 .report-table :is(th, td) { padding: 0.625rem 1.5rem 0.625rem 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .report-table th { position: sticky; z-index: 1; top: 0; background: var(--float); }
 .report-table td:first-child { font-weight: 600; }
+.ask-form { display: flex; gap: 0.625rem; }
+.ask-form .field { flex: 1; min-width: 0; }
+.ask-form .button { height: 2.75rem; }
+.ask-note { margin-top: 0.75rem; font-size: 0.8125rem; }
+.ask-examples { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.ask-answer h2 { max-width: 60ch; text-wrap: pretty; }
+.ask-answer .report-table { margin-top: 0.75rem; }
+.ask-figure { margin: 0.5rem 0 0; font-size: 2.75rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.ask-query { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.ask-query summary { width: fit-content; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.ask-query pre { overflow-x: auto; margin: 0.75rem 0; padding: 0.875rem 1rem; border-radius: 14px; background: var(--hover); font-size: 0.8125rem; line-height: 1.6; }
 .report-summary { align-self: start; }
 .report-summary .details { margin: 0.5rem 0 1.25rem; }
 .report-summary .details div:first-child { border-top: 0; }
@@ -439,7 +453,7 @@ option { background: var(--float); color: var(--ink); }
 /* Leave totals */
 .leave-balances { display: grid; justify-items: start; gap: 0.75rem; padding-bottom: 1.25rem; }
 .leave-balances .segmented button { min-width: 4rem; }
-.leave-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11.5rem, 100% / 2 - 0.5rem), 1fr)); gap: 1rem; width: 100%; }
+.leave-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14.5rem, 100% / 2 - 0.5rem), 1fr)); gap: 1rem; width: 100%; }
 /* Each card shares its row's lines, so the numbers and bars sit level. */
 .leave-card { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0.75rem; min-width: 0; padding: 1.25rem; border: 1px solid var(--line); border-radius: 22px; background: var(--hover); }
 .leave-card h3 { font-size: 1rem; font-weight: 600; }
@@ -452,7 +466,12 @@ option { background: var(--float); color: var(--ink); }
 .leave-card dd { font-weight: 600; }
 .leave-card .link { font-size: 0.875rem; }
 @media (max-width: 30rem) { .leave-cards { gap: 0.75rem; } .leave-card { padding: 1rem; } .leave-available strong { font-size: 1.875rem; } }
-.leave-lookup { margin-bottom: 1rem; }
+.leave-header h2 { margin-right: auto; }
+.leave-lookup { position: relative; z-index: 2; flex: 0 1 20rem; min-width: 0; }
+.leave-lookup .options { position: absolute; inset: calc(100% + 0.375rem) 0 auto; background: linear-gradient(var(--float), var(--float)), var(--base); box-shadow: var(--shadow-float); }
+.leave-lookup .field { gap: 0; }
+.leave-lookup label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.leave-lookup .field input { height: 2.5rem; border-radius: 999px; }
 .panel-close { position: absolute; top: 1.25rem; right: 1.25rem; }
 
 /* Forms */
@@ -529,9 +548,11 @@ option { background: var(--float); color: var(--ink); }
 }
 
 /* Content reflows by its own width, whatever the sidebar is doing. */
+@container main (max-width: 80rem) {
+  .stat .sparkline { display: none; } /* a six-figure headcount needs the room */
+}
 @container main (max-width: 66rem) {
   .hide-tablet { display: none; }
-  .stat .sparkline { display: none; }
 }
 @container main (50rem < width <= 64rem) {
   .stat { flex-direction: column; }
@@ -548,11 +569,16 @@ option { background: var(--float); color: var(--ink); }
   .sidebar { align-items: center; padding-inline: 0; }
   .profile { padding: 0; }
   .profile > div { display: none; }
-  .profile-photo { margin: 0; }
-  .profile .avatar { width: 2.75rem; height: 2.75rem; font-size: 0.9375rem; }
   .nav-item { justify-content: center; width: 3rem; height: 3rem; padding: 0; }
   .nav-item .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .nav-item .count { position: absolute; top: 0; right: -0.125rem; min-width: 1.125rem; padding: 0 0.25rem; font-size: 0.6875rem; line-height: 1.125rem; }
+}
+
+/* Short windows: tighter rows, so the whole menu still fits */
+@media (max-height: 46rem) and (min-width: 44.01rem) {
+  .app { height: calc(100dvh - 1.5rem); margin: 0.75rem; }
+  .nav { gap: 0.125rem; }
+  .nav-item { height: 2.5rem; }
 }
 
 /* Phone: the frame goes away, and the bars become floating glass pills */
@@ -601,6 +627,8 @@ option { background: var(--float); color: var(--ink); }
   .event { height: 0.3125rem; margin-inline: 2px; padding: 0; font-size: 0; }
   .report-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .report-choice { flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.875rem; }
+  .ask-form { flex-direction: column; }
+  .leave-lookup { order: 1; flex: 1 0 100%; }
   .report-tools { width: 100%; }
   .report-tools select { flex: 1; min-width: 0; height: 2.75rem; }
   .report-tools .button { flex: 1 0 100%; }

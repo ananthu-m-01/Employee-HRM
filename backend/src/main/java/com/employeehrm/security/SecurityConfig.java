@@ -43,7 +43,7 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain security(
             HttpSecurity http, AccountRepository accounts, LastDay lastDay,
-            @Value("${hrm.limits.sign-ins}") int signIns, @Value("${hrm.limits.requests}") int requestsAMinute) throws Exception {
+            @Value("${hrm.limits.sign-ins}") int signIns, @Value("${hrm.limits.requests}") int requestsAMinute, @Value("${hrm.limits.questions}") int questions) throws Exception {
         // Browsers share cookies between ports on localhost, so this name must not clash with other projects.
         var csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfTokens.setCookieName("HRM_CSRF");
@@ -61,7 +61,7 @@ class SecurityConfig {
                         .requestMatchers("/api/**").hasRole(Roles.HR)
                         .anyRequest().denyAll())
                 .addFilterBefore(new SessionFilter(accounts, lastDay), AnonymousAuthenticationFilter.class)
-                .addFilterAfter(new RequestLimits(signIns, requestsAMinute), AnonymousAuthenticationFilter.class)
+                .addFilterAfter(new RequestLimits(signIns, requestsAMinute, questions), AnonymousAuthenticationFilter.class)
                 .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
                 .exceptionHandling(errors -> errors

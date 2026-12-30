@@ -14,13 +14,15 @@ class RequestLimits extends OncePerRequestFilter {
     private static final int LARGEST_BODY = 64 * 1024;
     private final int signIns;
     private final int requests;
+    private final int questions;
     private volatile Minute minute = new Minute(0, new ConcurrentHashMap<>());
 
     private record Minute(long number, ConcurrentHashMap<String, Integer> counts) {}
 
-    RequestLimits(int signIns, int requests) {
+    RequestLimits(int signIns, int requests, int questions) {
         this.signIns = signIns;
         this.requests = requests;
+        this.questions = questions;
     }
 
     @Override
@@ -31,8 +33,10 @@ class RequestLimits extends OncePerRequestFilter {
         }
         // Checking a password is slow on purpose, so sign-ins get a much lower limit.
         boolean signingIn = "POST".equals(request.getMethod()) && "/api/session".equals(request.getRequestURI());
-        String who = signingIn ? "sign-in " + request.getRemoteAddr() : who(request);
-        if (!allows(who, signingIn ? signIns : requests, System.currentTimeMillis())) {
+        // Every question to Claude costs money.
+        boolean asking = "POST".equals(request.getMethod()) && "/api/questions".equals(request.getRequestURI());
+        String who = signingIn ? "sign-in " + request.getRemoteAddr() : asking ? "question " + who(request) : who(request);
+        if (!allows(who, signingIn ? signIns : asking ? questions : requests, System.currentTimeMillis())) {
             response.setHeader("Retry-After", "60");
             SecurityConfig.refuse(response, 429, "Too many requests. Wait a minute, then try again.");
             return;

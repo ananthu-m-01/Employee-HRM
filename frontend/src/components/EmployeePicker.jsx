@@ -3,7 +3,7 @@ import { useRemote, useSettled } from '../lib/useRemote'
 
 // Finds one person by typing. `control` is what Field hands over; `onPick` gets the
 // employee, or null while there isn't one.
-export default function EmployeePicker({ control, onPick }) {
+export default function EmployeePicker({ control, onPick, placeholder = 'Type a name' }) {
   const id = useId()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -41,7 +41,7 @@ export default function EmployeePicker({ control, onPick }) {
         aria-controls={id}
         aria-autocomplete="list"
         aria-activedescendant={found[active] ? `${id}-${found[active].id}` : undefined}
-        placeholder="Type a name"
+        placeholder={placeholder}
         autoComplete="off"
         value={text}
         onChange={(event) => {
