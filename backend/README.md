@@ -65,6 +65,8 @@ Everything except `/api/session` needs a signed-in user. Employees only ever see
 | `/api/holidays/{id}` | PUT, DELETE |
 | `/api/hr-team` | GET, who runs HR in each country |
 | `/api/attendance?date&q&status&limit` | GET, check-in and check-out times for a day (HR only). Checking in after 09:20 is late |
+| `/api/attendance/today` | GET, your own times today and the seconds worked so far |
+| `/api/attendance/check-in`, `/api/attendance/check-out` | POST with no body, any number of times a day. Under 6 hours in total is a half day. The time is the server's, in the time zone of your location (`TimeZones`) |
 | `/api/calendar?from&to` | GET, counts per day |
 | `/api/calendar/{day}` | GET, the people on that day |
 | `/api/reports/{report}` | GET with `department`, `from`, `to`, `limit` |
@@ -77,6 +79,7 @@ Errors come back as `{ "message": "...", "errors": { "field": "..." } }`.
 
 - Lists are searched, sorted and counted in PostgreSQL, and never send more than 1,000 rows at once.
 - Each address can make 20 sign-in attempts and 600 requests a minute (`hrm.limits.*`). Each server counts separately. Request bodies are limited to 64 KB.
+- Every hour, people with an employee login are marked absent for working days that ended without a check-in, going back 31 days. Weekends, their country's holidays, approved leave and days before they had a login are left out, and leave approved later takes the absence back (`AbsenceService`, `hrm.mark-absences`).
 - Every change and every exported file is recorded in the `audit_log` table, with who did it and when.
 - `scripts/backup.ps1` saves a copy of the database to `backups/` and keeps the newest 14. Run it with `powershell -ExecutionPolicy Bypass -File scripts/backup.ps1`. To restore one, create an empty database and run `pg_restore -d <database> <file>`. The files hold everyone's records, so keep them private, and keep a copy on another computer.
 

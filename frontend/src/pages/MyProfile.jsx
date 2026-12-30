@@ -1,3 +1,4 @@
+import CheckIn from '../components/CheckIn'
 import { Pay, Profile } from '../components/EmployeeViews'
 import { useHrm } from '../lib/store'
 
@@ -10,6 +11,7 @@ export default function MyProfile() {
         <h1>{employee.name}</h1>
         <p className="muted">{employee.title}</p>
       </header>
+      <CheckIn location={employee.location} />
       <div className="board board-even">
         <section className="card">
           <header className="section-header"><h2>Profile</h2></header>

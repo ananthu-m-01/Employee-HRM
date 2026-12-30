@@ -94,6 +94,12 @@ export async function setCompOff(employeeId, year, days, before) {
   return () => change(before)
 }
 
+// 'check-in' or 'check-out'. The backend uses its own clock, so no time is sent.
+export async function recordAttendance(action) {
+  await send(`attendance/${action}`, 'POST')
+  commit({ revision: state.revision + 1 })
+}
+
 export const addRequest = (request) => add('requests', request)
 export const cancelRequest = (id) => remove('requests', id)
 export async function decideRequest(id, status) {

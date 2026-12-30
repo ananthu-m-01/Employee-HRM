@@ -91,6 +91,10 @@ public class Employee {
         return lastDay;
     }
 
+    public String getLocation() {
+        return location;
+    }
+
     public String getCountry() {
         return country;
     }

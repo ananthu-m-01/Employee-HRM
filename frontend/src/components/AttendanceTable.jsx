@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { TODAY } from '../data/hrmData'
-import { addDays, longDate, number, shortDate, weekdayName } from '../lib/format'
+import { addDays, duration, longDate, number, plural, shortDate, weekdayName } from '../lib/format'
 import { useLimit, useRemote, useSettled } from '../lib/useRemote'
 import EmployeePanel from './EmployeePanel'
 import Icon from './Icon'
@@ -8,7 +8,7 @@ import Person from './Person'
 import ShowMore from './ShowMore'
 import Status from './Status'
 
-const statuses = ['On time', 'Late', 'Absent']
+const statuses = ['On time', 'Late', 'Absent', 'Half day']
 
 // Who checked in and out on the chosen day.
 export default function AttendanceTable() {
@@ -35,7 +35,7 @@ export default function AttendanceTable() {
         </div>
       </header>
       <p className="muted attendance-note" role="status">
-        {weekdayName(date)}, {longDate(date)}{everyone > 0 && `: ${number(current.onTime)} on time, ${number(current.late)} late, ${number(current.absent)} absent`}
+        {weekdayName(date)}, {longDate(date)}{everyone > 0 && `: ${number(current.onTime)} on time, ${number(current.late)} late, ${number(current.absent)} absent${current.halfDay > 0 ? `, ${plural(current.halfDay, 'half day')}` : ''}`}
       </p>
       <div className="toolbar">
         <label className="search">
@@ -59,7 +59,8 @@ export default function AttendanceTable() {
               <th scope="col">Name</th>
               <th scope="col">Check-in</th>
               <th scope="col">Check-out</th>
-              <th scope="col" className="attendance-date">Date</th>
+              <th scope="col" className="attendance-extra">Worked</th>
+              <th scope="col" className="attendance-extra">Date</th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -69,8 +70,9 @@ export default function AttendanceTable() {
                 <td><Person employee={{ ...entry, id: entry.employeeId, title: entry.department }} onOpen={() => setSelected({ id: entry.employeeId })} /></td>
                 <td className="nowrap">{entry.checkIn ?? '–'}</td>
                 <td className="nowrap">{entry.checkOut ?? '–'}</td>
-                <td className="nowrap attendance-date">{shortDate(entry.date)} {entry.date.slice(0, 4)}</td>
-                <td><Status>{entry.status}</Status></td>
+                <td className="nowrap attendance-extra">{entry.workedSeconds == null ? '–' : duration(entry.workedSeconds)}</td>
+                <td className="nowrap attendance-extra">{shortDate(entry.date)} {entry.date.slice(0, 4)}</td>
+                <td><div className="badges"><Status>{entry.status}</Status>{entry.halfDay && <Status>Half day</Status>}</div></td>
               </tr>
             ))}
           </tbody>

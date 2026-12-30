@@ -54,3 +54,7 @@ export function workingDays(from, to, holidays = []) {
 }
 
 export const plural = (count, noun) => `${number(count)} ${noun}${count === 1 ? '' : 's'}`
+
+// 20405 seconds as "05:40:05", and as "5h 40m". Less than an hour is only minutes.
+export const clock = (seconds) => [seconds / 3600, (seconds / 60) % 60, seconds % 60].map((part) => String(Math.floor(part)).padStart(2, '0')).join(':')
+export const duration = (seconds) => `${seconds >= 3600 ? `${Math.floor(seconds / 3600)}h ` : ''}${Math.floor((seconds / 60) % 60)}m`
